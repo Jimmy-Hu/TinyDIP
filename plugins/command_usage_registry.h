@@ -4,6 +4,9 @@
 #ifndef TINYDIP_COMMAND_USAGE_REGISTRY_H
 #define TINYDIP_COMMAND_USAGE_REGISTRY_H
 
+#include <algorithm>
+#include <array>
+#include <concepts>
 #include <functional>
 #include <iostream>
 #include <map>
