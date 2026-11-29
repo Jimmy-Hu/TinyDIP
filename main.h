@@ -125,6 +125,30 @@ constexpr ArgsContainer args_filter(const RangeT& args)
     return filtered_args;
 }
 
+//  Helpers to inspect, update, or insert at a logical (non-execution-policy) argument index
+template <string_token_range RangeT>
+constexpr std::string_view get_logical_non_policy_arg(const RangeT& args, const int logical_idx) noexcept
+{
+    if (logical_idx < 0)
+    {
+        return {};
+    }
+    int non_policy_seen = 0;
+    for (const auto& tok : args)
+    {
+        const std::string_view sv(tok);
+        if (!is_execution_policy_token(sv))
+        {
+            if (non_policy_seen == logical_idx)
+            {
+                return sv;
+            }
+            ++non_policy_seen;
+        }
+    }
+    return {};
+}
+
 //  sanitize_string_view function implementation
 //  Helper for safely sanitizing cross-platform path strings and REPL tokens natively with zero allocations
 constexpr std::string_view sanitize_string_view(std::string_view sv)
