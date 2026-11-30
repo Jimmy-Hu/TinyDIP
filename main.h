@@ -660,6 +660,15 @@ inline constexpr bool is_sequence_container_v =
 
 
 template <typename TupleT>
+struct make_type_identity_variant;
+
+template <typename... Ts>
+struct make_type_identity_variant<std::tuple<Ts...>>
+{
+    using type = std::variant<std::type_identity<Ts>...>;
+};
+
+template <typename TupleT>
 using make_type_identity_variant_t = typename make_type_identity_variant<TupleT>::type;
 
 template <typename T>
