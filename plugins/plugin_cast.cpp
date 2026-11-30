@@ -270,11 +270,14 @@ namespace cast_detail
 namespace handlers
 {
     //  cast template function implementation
-    template <typename OStreamT = std::ostream>
+    template <
+        string_token_range RangeT = std::span<const std::string_view>,
+        typename OStreamT = std::ostream
+    >
     requires(std::derived_from<std::remove_cvref_t<OStreamT>, std::ostream>)
     inline void cast(
         Workspace& workspace,
-        std::span<const std::string_view> args,
+        const RangeT& args,
         OStreamT& os = std::cout)
     {
         const std::string_view policy_str = extract_policy_string(args);
