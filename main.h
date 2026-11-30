@@ -672,6 +672,36 @@ template <typename T>
     }
 }
 
+template <typename OStreamT, std::ranges::input_range SeqT>
+requires(std::derived_from<std::remove_cvref_t<OStreamT>, std::ostream>)
+void print_sequence_braced(OStreamT& os, const SeqT& seq)
+{
+    os << "{";
+    bool first = true;
+    for (const auto& elem : seq)
+    {
+        if (!first)
+        {
+            os << ", ";
+        }
+        using ElemT = std::remove_cvref_t<decltype(elem)>;
+        if constexpr (requires { elem.channels[0]; std::ranges::size(elem.channels); })
+        {
+            print_sequence_braced(os, elem.channels);
+        }
+        else if constexpr (TinyDIP::is_complex_data_v<ElemT> && requires { elem.real(); elem.imag(); })
+        {
+            os << "(" << elem.real() << " + " << elem.imag() << "i)";
+        }
+        else
+        {
+            os << promote_byte_for_print(elem);
+        }
+        first = false;
+    }
+    os << "}";
+}
+
 //  get_type_name template function implementation
 //  Generic compile-time helper to automatically extract exact human-readable string views for any type.
 //  This utilizes compile-time SFINAE reflection over compiler signature macros.
