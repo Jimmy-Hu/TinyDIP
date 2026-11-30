@@ -937,36 +937,9 @@ struct Workspace
                     print_prefix.template operator()<T>();
                     if constexpr (is_vector_v<T> || is_deque_v<T> || is_list_v<T> || is_std_array_v<T>)
                     {
-                        // Using std::print for maximum formatting precision natively via C++23 rules
-                        std::print(os, ", container value = {{");
-                        bool first = true;
                         const auto* container_ptr = std::any_cast<T>(&value);
-                        for (const auto& elem : *container_ptr)
-                        {
-                            if (!first)
-                            {
-                                std::print(os, ", ");
-                            }
-                            
-                            using ElemT = std::remove_cvref_t<decltype(elem)>;
-                            
-                            if constexpr (std::is_arithmetic_v<ElemT>)
-                            {
-                                std::print(os, "{}", +elem);
-                            }
-                            else if constexpr (TinyDIP::is_complex_data_v<ElemT> && requires { elem.real(); elem.imag(); })
-                            {
-                                std::print(os, "({} + {}i)", elem.real(), elem.imag());
-                            }
-                            else
-                            {
-                                // Fallback for unsupported complex types (like RGB) lacking std::formatter
-                                os << +elem;
-                            }
-                            
-                            first = false;
-                        }
-                        std::print(os, "}}");
+                        os << ", container value = ";
+                        print_sequence_braced(os, *container_ptr);
                     }
                     else
                     {
