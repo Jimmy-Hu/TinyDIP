@@ -299,10 +299,12 @@ namespace TinyDIP
             return static_cast<ElementT>(image_data[index]);
         }
 
-        //  set function implementation
+        //  set template function implementation
         //  decltype(auto) ensures that modifying the return element safely propagates 
         //  into the proxy objects associated with bitwise structures (e.g., vector<bool>)
-        constexpr decltype(auto) set(const std::size_t index, std::ostream& os = std::cout)
+        template<typename OStreamT = std::ostream>
+        requires(std::derived_from<std::remove_cvref_t<OStreamT>, std::ostream>)
+        constexpr decltype(auto) set(const std::size_t index, OStreamT& os = std::cout)
         {
             if (index >= count())
             {
