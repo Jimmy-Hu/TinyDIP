@@ -847,6 +847,58 @@ void print_nested_scalar_braced(OStreamT& os, const OuterContainerT& outer)
     os << "}";
 }
 
+template <typename OStreamT, typename HistT>
+requires(std::derived_from<std::remove_cvref_t<OStreamT>, std::ostream>)
+void print_histogram_bins_and_summary(OStreamT& os, const HistT& hist)
+{
+    using ElementT = typename HistT::element_type;
+    using CountT = typename HistT::count_type;
+
+    std::size_t non_zero_bins = 0;
+    const auto print_count = [&](const CountT& c)
+    {
+        std::print(os, "{}\n", promote_byte_for_print(c));
+    };
+
+    if constexpr (HistT::is_dense_v)
+    {
+        for (std::size_t i = 0; i < hist.size(); ++i)
+        {
+            const auto c = hist.getCount(static_cast<ElementT>(i));
+            if (c != CountT{0})
+            {
+                std::print(os, "  [{}] : ", i);
+                print_count(c);
+                ++non_zero_bins;
+            }
+        }
+    }
+    else
+    {
+        for (const auto& [key, c] : hist)
+        {
+            if (c != CountT{0})
+            {
+                if constexpr (requires { key.channels[0]; std::ranges::size(key.channels); })
+                {
+                    os << "  [";
+                    print_sequence_braced(os, key.channels);
+                    os << "] : ";
+                }
+                else
+                {
+                    std::print(os, "  [{}] : ", promote_byte_for_print(key));
+                }
+                print_count(c);
+                ++non_zero_bins;
+            }
+        }
+    }
+
+    const auto total_count = hist.getCountSum();
+    std::print(os, "Histogram summary: {} active bin(s), total count = {}\n", non_zero_bins, promote_byte_for_print(total_count));
+}
+
 //  get_type_name template function implementation
 //  Generic compile-time helper to automatically extract exact human-readable string views for any type.
 //  This utilizes compile-time SFINAE reflection over compiler signature macros.
