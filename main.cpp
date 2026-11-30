@@ -223,18 +223,20 @@ namespace handlers
 {
     //  info template function implementation
     template <
-        typename ImageLoaderFun = MetaImageIO::Loader
+        typename ImageLoaderFun = MetaImageIO::Loader,
+        typename OStreamT = std::ostream
     >
-    requires (std::invocable<ImageLoaderFun, const std::string_view, Workspace&>)
+    requires(std::invocable<ImageLoaderFun, const std::string_view, Workspace&> &&
+             std::derived_from<std::remove_cvref_t<OStreamT>, std::ostream>)
     constexpr void info(
         Workspace& workspace,
         std::span<const std::string_view> args,
-        std::ostream& os = std::cout,
+        OStreamT& os = std::cout,
         ImageLoaderFun&& image_loader_fun = ImageLoaderFun{})
     {
         if (std::ranges::empty(args))
         {
-            os << "Usage: info <input_bmp | $var>\n";
+            print_command_usage(os, "info");
             return;
         }
 
