@@ -702,6 +702,25 @@ void print_sequence_braced(OStreamT& os, const SeqT& seq)
     os << "}";
 }
 
+//  Shared formatting helpers for nested scalar containers and histograms
+template <typename OStreamT, typename OuterContainerT>
+requires(std::derived_from<std::remove_cvref_t<OStreamT>, std::ostream>)
+void print_nested_scalar_braced(OStreamT& os, const OuterContainerT& outer)
+{
+    os << "{";
+    bool first_outer = true;
+    for (const auto& inner : outer)
+    {
+        if (!first_outer)
+        {
+            os << ", ";
+        }
+        print_sequence_braced(os, inner);
+        first_outer = false;
+    }
+    os << "}";
+}
+
 //  get_type_name template function implementation
 //  Generic compile-time helper to automatically extract exact human-readable string views for any type.
 //  This utilizes compile-time SFINAE reflection over compiler signature macros.
