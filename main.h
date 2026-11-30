@@ -1857,69 +1857,14 @@ struct MetaScalarHandler
         if (final_result_opt.has_value())
         {
             std::any scalar_result_any = std::move(*final_result_opt);
-
-            bool handled = false;
-            auto handle_result = [&]<typename ScalarT>() -> bool
-            {
-                if (scalar_result_any.type() == typeid(ScalarT))
-                {
-                    auto& scalar_result = std::any_cast<ScalarT&>(scalar_result_any);
-                    if (!std::ranges::empty(output_arg))
-                    {
-                        if (output_arg.starts_with('$'))
-                        {
-                            workspace.store(output_arg.substr(1), scalar_result);
-                            os << "Saved " << op_name_ << " result to " << output_arg << "\n";
-                        }
-                        else
-                        {
-                            os << "Error: Output must be a memory variable starting with '$'.\n";
-                        }
-                    }
-                    else
-                    {
-                        if constexpr (is_vector_v<ScalarT> || is_deque_v<ScalarT> || is_list_v<ScalarT> || is_std_array_v<ScalarT>)
-                        {
-                            os << capitalized_op_name_ << " result: {";
-                            bool first = true;
-                            for (const auto& elem : scalar_result)
-                            {
-                                if (!first)
-                                {
-                                    os << ", ";
-                                }
-                                os << +elem;
-                                first = false;
-                            }
-                            os << "}\n";
-                        }
-                        else if constexpr (requires { os << scalar_result; })
-                        {
-                            if constexpr (sizeof(ScalarT) == 1 && std::is_integral_v<ScalarT>)
-                            {
-                                os << capitalized_op_name_ << " result: " << +scalar_result << "\n";
-                            }
-                            else
-                            {
-                                os << capitalized_op_name_ << " result: " << scalar_result << "\n";
-                            }
-                        }
-                        else
-                        {
-                            os << capitalized_op_name_ << " result evaluated successfully (Non-printable complex type).\n";
-                        }
-                    }
-                    handled = true;
-                    return true;
-                }
-                return false;
-            };
-
-            if (!match_any_type<master_scalar_types>(handle_result))
-            {
-                os << "Error: Output type from processor is unknown or unsupported. Type Name: [" 
-                   << scalar_result_any.type().name() << "]\n";
-            }
+            store_or_print_scalar_any(
+                scalar_result_any,
+                output_arg,
+                op_name_,
+                capitalized_op_name_,
+                workspace,
+                os
+            );
         }
     }
 };
