@@ -1634,7 +1634,9 @@ requires std::same_as<std::remove_cvref_t<std::ranges::range_value_t<RangeT>>, Q
 class PeepholeOptimizer
 {
 public:
-    static void optimize(RangeT& pipeline, const CommandRegistry& registry, std::ostream& os)
+    template <typename OStreamT = std::ostream>
+    requires(std::derived_from<std::remove_cvref_t<OStreamT>, std::ostream>)
+    static void optimize(RangeT& pipeline, const CommandRegistry& registry, OStreamT& os)
     {
         if (std::ranges::empty(pipeline))
         {
