@@ -659,6 +659,120 @@ inline constexpr bool is_sequence_container_v =
     is_vector_v<T> || is_deque_v<T> || is_list_v<T> || is_std_array_v<T>;
 
 
+//  canonicalize_target_type_key function implementation
+//  Canonicalizes user-supplied or RTTI/signature type strings (e.g. "TinyDIP::Image<float>",
+//  "MultiChannel<Float, 3>", "std::size_t") into a normalized lowercase key.
+inline std::string canonicalize_target_type_key(const std::string_view raw_token)
+{
+    auto starts_with_icase = [](const std::string_view sv, const std::string_view prefix) constexpr noexcept
+    {
+        return sv.size() >= prefix.size() && iequals(sv.substr(0, prefix.size()), prefix);
+    };
+
+    std::string_view s = sanitize_string_view(raw_token);
+
+    if (starts_with_icase(s, "class "))
+    {
+        s = sanitize_string_view(s.substr(6));
+    }
+    else if (starts_with_icase(s, "struct "))
+    {
+        s = sanitize_string_view(s.substr(7));
+    }
+
+    if (starts_with_icase(s, "TinyDIP::Image<") && s.ends_with('>'))
+    {
+        s = sanitize_string_view(s.substr(15, s.size() - 16));
+    }
+    else if (starts_with_icase(s, "Image<") && s.ends_with('>'))
+    {
+        s = sanitize_string_view(s.substr(6, s.size() - 7));
+    }
+
+    std::string lowered;
+    lowered.reserve(s.size());
+    bool prev_space = false;
+    for (const char ch : s)
+    {
+        const auto uch = static_cast<unsigned char>(ch);
+        if (uch == ' ' || uch == '\t' || uch == '\r' || uch == '\n')
+        {
+            if (!prev_space && !lowered.empty())
+            {
+                lowered.push_back(' ');
+                prev_space = true;
+            }
+        }
+        else
+        {
+            const char lch = (uch >= 'A' && uch <= 'Z')
+                ? static_cast<char>(uch + ('a' - 'A'))
+                : ch;
+            lowered.push_back(lch);
+            prev_space = false;
+        }
+    }
+    if (!lowered.empty() && lowered.back() == ' ')
+    {
+        lowered.pop_back();
+    }
+
+    std::string compact;
+    compact.reserve(lowered.size());
+    for (std::size_t i = 0; i < lowered.size(); ++i)
+    {
+        const char c = lowered[i];
+        if (c == ' ')
+        {
+            const bool prev_punct = !compact.empty() &&
+                (compact.back() == '<' || compact.back() == '>' || compact.back() == ',');
+            const bool next_punct = (i + 1 < lowered.size()) &&
+                (lowered[i + 1] == '<' || lowered[i + 1] == '>' || lowered[i + 1] == ',');
+            if (prev_punct || next_punct)
+            {
+                continue;
+            }
+        }
+        compact.push_back(c);
+    }
+
+    constexpr std::array<std::string_view, 4> qualifiers = {
+        "class ", "struct ", "tinydip::", "std::"
+    };
+    std::string result;
+    result.reserve(compact.size());
+    std::size_t pos = 0;
+    while (pos < compact.size())
+    {
+        const bool at_boundary = (pos == 0) ||
+            compact[pos - 1] == '<' ||
+            compact[pos - 1] == ',' ||
+            compact[pos - 1] == ' ';
+
+        bool stripped = false;
+        if (at_boundary)
+        {
+            for (const std::string_view q : qualifiers)
+            {
+                if (std::string_view(compact).substr(pos).starts_with(q))
+                {
+                    pos += q.size();
+                    stripped = true;
+                    break;
+                }
+            }
+        }
+
+        if (!stripped)
+        {
+            result.push_back(compact[pos]);
+            ++pos;
+        }
+    }
+
+    return result;
+}
+
 template <typename TupleT>
 struct make_type_identity_variant;
 
