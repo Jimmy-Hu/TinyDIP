@@ -1229,29 +1229,8 @@ struct Workspace
                 {
                     print_prefix.template operator()<T>();
                     const auto* outer_ptr = std::any_cast<T>(&value);
-                    std::print(os, ", outer count = {}, nested value = {{", std::ranges::size(*outer_ptr));
-                    bool first_outer = true;
-                    for (const auto& inner : *outer_ptr)
-                    {
-                        if (!first_outer)
-                        {
-                            std::print(os, ", ");
-                        }
-                        std::print(os, "{{");
-                        bool first_inner = true;
-                        for (const auto& elem : inner)
-                        {
-                            if (!first_inner)
-                            {
-                                std::print(os, ", ");
-                            }
-                            std::print(os, "{}", +elem);
-                            first_inner = false;
-                        }
-                        std::print(os, "}}");
-                        first_outer = false;
-                    }
-                    std::print(os, "}}");
+                    std::print(os, ", outer count = {}, nested value = ", std::ranges::size(*outer_ptr));
+                    print_nested_scalar_braced(os, *outer_ptr);
                     return true;
                 }
                 return false;
