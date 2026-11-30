@@ -659,6 +659,9 @@ inline constexpr bool is_sequence_container_v =
     is_vector_v<T> || is_deque_v<T> || is_list_v<T> || is_std_array_v<T>;
 
 
+template <typename TupleT>
+using make_type_identity_variant_t = typename make_type_identity_variant<TupleT>::type;
+
 template <typename T>
 [[nodiscard]] constexpr decltype(auto) promote_byte_for_print(const T& val) noexcept
 {
