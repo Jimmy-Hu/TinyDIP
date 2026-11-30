@@ -654,6 +654,10 @@ using master_nested_container_types = tuple_cat_t<
     master_nested_scalar_container_types
 >;
 
+template <typename T>
+inline constexpr bool is_sequence_container_v =
+    is_vector_v<T> || is_deque_v<T> || is_list_v<T> || is_std_array_v<T>;
+
 //  get_type_name template function implementation
 //  Generic compile-time helper to automatically extract exact human-readable string views for any type.
 //  This utilizes compile-time SFINAE reflection over compiler signature macros.
