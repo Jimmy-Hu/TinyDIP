@@ -139,14 +139,13 @@ namespace linalg
         Matrix<ElementT> D = A; // Make a copy to modify
 
         eigenvectors = Matrix<ElementT>(n, n);
-        for(std::size_t i = 0; i < n; ++i)
+        for (std::size_t i = 0; i < n; ++i)
         {
             eigenvectors.at(i, i) = 1.0;
         }
-        
+
         for (int iter = 0; iter < max_iterations; ++iter)
         {
-            // Find the largest off-diagonal element
             ElementT max_val = 0.0;
             std::size_t p = 0, q = 1;
             for (std::size_t i = 0; i < n; ++i)
@@ -179,18 +178,17 @@ namespace linalg
             {
                 if (i != p && i != q)
                 {
-                    ElementT aip = D.at(i, p);
-                    ElementT aiq = D.at(i, q);
+                    const ElementT aip = D.at(i, p);
+                    const ElementT aiq = D.at(i, q);
                     D.at(i, p) = D.at(p, i) = c * aip - s * aiq;
                     D.at(i, q) = D.at(q, i) = s * aip + c * aiq;
                 }
             }
-            
-            // Update eigenvectors matrix
-            for(std::size_t i = 0; i < n; ++i)
+
+            for (std::size_t i = 0; i < n; ++i)
             {
-                ElementT e_ip = eigenvectors.at(i, p);
-                ElementT e_iq = eigenvectors.at(i, q);
+                const ElementT e_ip = eigenvectors.at(i, p);
+                const ElementT e_iq = eigenvectors.at(i, q);
                 eigenvectors.at(i, p) = c * e_ip - s * e_iq;
                 eigenvectors.at(i, q) = s * e_ip + c * e_iq;
             }
