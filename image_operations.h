@@ -219,12 +219,12 @@ namespace TinyDIP
         assert(is_height_same(first, rest...));
     }
 
-    template<typename ElementT, std::same_as<Image<ElementT>>... RestImages>
-    requires (sizeof...(RestImages) >= 1)
-    constexpr void assert_size_same(const Image<ElementT>& first, const RestImages&... rest)
+    template<typename FirstElementT, typename... RestElementTs>
+    constexpr void assert_size_same(
+        const Image<FirstElementT>& first,
+        const Image<RestElementTs>&... rest) noexcept
     {
-        assert_width_same(first, rest...);
-        assert_height_same(first, rest...);
+        assert(is_size_same(first, rest...));
     }
 
     template<typename ElementT>
