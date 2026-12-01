@@ -227,11 +227,16 @@ namespace TinyDIP
         assert(is_size_same(first, rest...));
     }
 
-    template<typename ElementT>
-    constexpr void check_width_same(const Image<ElementT>& x, const Image<ElementT>& y)
+    //  check_width_same template function implementation
+    template<typename FirstElementT, typename... RestElementTs>
+    constexpr void check_width_same(
+        const Image<FirstElementT>& first,
+        const Image<RestElementTs>&... rest)
     {
-        if (!is_width_same(x, y))
+        if (!is_width_same(first, rest...))
+        {
             throw std::runtime_error("Width mismatched!");
+        }
     }
 
     template<typename ElementT>
