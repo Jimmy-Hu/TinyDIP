@@ -239,11 +239,16 @@ namespace TinyDIP
         }
     }
 
-    template<typename ElementT>
-    constexpr void check_height_same(const Image<ElementT>& x, const Image<ElementT>& y)
+    //  check_height_same template function implementation
+    template<typename FirstElementT, typename... RestElementTs>
+    constexpr void check_height_same(
+        const Image<FirstElementT>& first,
+        const Image<RestElementTs>&... rest)
     {
-        if (!is_height_same(x, y))
+        if (!is_height_same(first, rest...))
+        {
             throw std::runtime_error("Height mismatched!");
+        }
     }
 
     //  check_size_same template function implementation
