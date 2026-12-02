@@ -252,11 +252,15 @@ namespace TinyDIP
     }
 
     //  check_size_same template function implementation
-    template<typename ElementT>
-    constexpr void check_size_same(const Image<ElementT>& x, const Image<ElementT>& y)
+    template<typename FirstElementT, typename... RestElementTs>
+    constexpr void check_size_same(
+        const Image<FirstElementT>& first,
+        const Image<RestElementTs>&... rest)
     {
-        if(x.getSize() != y.getSize())
+        if (!is_size_same(first, rest...))
+        {
             throw std::runtime_error("Size mismatched!");
+        }
     }
 
     //  is_symmetry template function implementation
