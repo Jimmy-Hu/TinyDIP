@@ -3,21 +3,17 @@
 #ifndef VolumetricImage_H
 #define VolumetricImage_H
 
-#include <algorithm>
-#include <array>
-#include <chrono>
-#include <complex>
 #include <concepts>
-#include <functional>
+#include <cstddef>
 #include <iostream>
-#include <iterator>
-#include <list>
-#include <numeric>
+#include <stdexcept>
 #include <string>
+#include <string_view>
 #include <type_traits>
-#include <variant>
+#include <utility>
 #include <vector>
 #include "basic_functions.h"
+#include "image.h"
 
 namespace TinyDIP
 {
