@@ -17,186 +17,166 @@
 
 namespace TinyDIP
 {
+    //  VolumetricImage class implementation (Reusing 3D Image<ElementT> storage & operations)
     template <typename ElementT>
-	class VolumetricImage
-	{
-	public:
-		VolumetricImage() = default;
+    class VolumetricImage
+    {
+    public:
+        constexpr VolumetricImage() : volume_(std::size_t{ 0 }, std::size_t{ 0 }, std::size_t{ 0 }) {}
 
-        VolumetricImage(const std::size_t newWidth, const std::size_t newHeight, const std::size_t newDepth):
-            width(width),
-            height(height),
-            depth(newDepth),
-            data(width * height * depth) { }
-
-        VolumetricImage(const int newWidth, const int newHeight, const int newDepth, ElementT initVal):
-            width(newWidth),
-            height(newHeight),
-            depth(newDepth),
-            data(width * height * depth, initVal) {}
-
-        VolumetricImage(const std::vector<ElementT>& input, std::size_t newWidth, std::size_t newHeight, const std::size_t newDepth):
-            width(newWidth),
-            height(newHeight),
-            depth(newDepth)
+        constexpr explicit VolumetricImage(Image<ElementT>&& img) : volume_(std::move(img))
         {
-            if (input.size() != newWidth * newHeight * newDepth)
+            if (volume_.getDimensionality() != 3)
             {
-                throw std::runtime_error("Data input and the given size are mismatched!");
-            }
-            data = std::move(input);
-        }    
-
-        VolumetricImage(const std::vector<Image<ElementT>>& input)
-        {
-            width = input[0].getWidth();
-            height = input[0].getHeight();
-            depth = input.size();
-            data.resize(width * height * depth);
-            
-            for (std::size_t z = 0; z < input.size(); ++z)
-            {
-                for (std::size_t y = 0; y < height; ++y)
-                {
-                    for (std::size_t x = 0; x < width; ++x)
-                    {
-                        data[z * width * height + y * width + x] = input[z].at(x, y);
-                    }
-                }
+                throw std::runtime_error("VolumetricImage requires a 3D Image!");
             }
         }
 
-        constexpr ElementT& at(const std::size_t x, const std::size_t y, const std::size_t z)
-        { 
-            checkBoundary(x, y, z);
-            return data[z * width * height + y * width + x];
-        }
-
-        constexpr ElementT const& at(const std::size_t x, const std::size_t y, const std::size_t z) const
+        constexpr VolumetricImage(const std::size_t newWidth, const std::size_t newHeight, const std::size_t newDepth)
+            : volume_(newWidth, newHeight, newDepth)
         {
-            checkBoundary(x, y, z);
-            return data[z * width * height + y * width + x];
         }
 
-        constexpr auto getWidth() const noexcept
+        constexpr VolumetricImage(const std::size_t newWidth, const std::size_t newHeight, const std::size_t newDepth, const ElementT& initVal)
+            : volume_(newWidth, newHeight, newDepth)
         {
-            return width;
+            volume_.setAllValue(initVal);
         }
 
-        constexpr auto getHeight() const noexcept
+        constexpr VolumetricImage(const int newWidth, const int newHeight, const int newDepth, const ElementT initVal)
+            : VolumetricImage(
+                  static_cast<std::size_t>(newWidth),
+                  static_cast<std::size_t>(newHeight),
+                  static_cast<std::size_t>(newDepth),
+                  initVal)
         {
-            return height;
         }
 
-        constexpr auto getDepth() const noexcept
+        constexpr VolumetricImage(const std::vector<ElementT>& input, const std::size_t newWidth, const std::size_t newHeight, const std::size_t newDepth)
+            : volume_(input, newWidth, newHeight, newDepth)
         {
-            return depth;
         }
 
-        std::vector<ElementT> const& getData() const noexcept { return data; }      //  expose the internal data
+        constexpr VolumetricImage(std::vector<ElementT>&& input, const std::size_t newWidth, const std::size_t newHeight, const std::size_t newDepth)
+            : volume_(std::move(input), newWidth, newHeight, newDepth)
+        {
+        }
+
+        constexpr VolumetricImage(const std::vector<Image<ElementT>>& input)
+        {
+            if (input.empty())
+            {
+                volume_ = Image<ElementT>(std::size_t{ 0 }, std::size_t{ 0 }, std::size_t{ 0 });
+                return;
+            }
+            const std::size_t w = input[0].getWidth();
+            const std::size_t h = input[0].getHeight();
+            const std::size_t d = input.size();
+            volume_ = Image<ElementT>(w, h, d);
+            auto& dst = volume_.getImageData();
+            const std::size_t plane_size = w * h;
+            for (std::size_t z = 0; z < d; ++z)
+            {
+                const auto& slice_data = input[z].getImageData();
+                std::copy_n(
+                    std::ranges::cbegin(slice_data),
+                    plane_size,
+                    std::ranges::begin(dst) + static_cast<std::ptrdiff_t>(z * plane_size)
+                );
+            }
+        }
+
+        constexpr decltype(auto) at(const std::size_t x, const std::size_t y, const std::size_t z)
+        {
+            return volume_.at(x, y, z);
+        }
+
+        constexpr decltype(auto) at(const std::size_t x, const std::size_t y, const std::size_t z) const
+        {
+            return volume_.at(x, y, z);
+        }
+
+        [[nodiscard]] constexpr std::size_t getWidth() const noexcept { return volume_.getSize(0); }
+        [[nodiscard]] constexpr std::size_t getHeight() const noexcept { return volume_.getSize(1); }
+        [[nodiscard]] constexpr std::size_t getDepth() const noexcept { return volume_.getSize(2); }
+
+        [[nodiscard]] constexpr std::size_t getSizeX() const noexcept { return getWidth(); }
+        [[nodiscard]] constexpr std::size_t getSizeY() const noexcept { return getHeight(); }
+        [[nodiscard]] constexpr std::size_t getSizeZ() const noexcept { return getDepth(); }
+
+        [[nodiscard]] constexpr std::vector<ElementT> const& getData() const noexcept { return volume_.getImageData(); }
+        [[nodiscard]] constexpr std::vector<ElementT>& getData() noexcept { return volume_.getImageData(); }
+        [[nodiscard]] constexpr const Image<ElementT>& asImage() const noexcept { return volume_; }
 
         template<typename OStreamT = std::ostream>
         requires(std::derived_from<std::remove_cvref_t<OStreamT>, std::ostream>)
-        void print(std::string separator = "\t", OStreamT& os = std::cout) const
+        void print(std::string_view separator = "\t", OStreamT& os = std::cout) const
         {
-            for(std::size_t z = 0; z < depth; ++z)
-            {
-                for (std::size_t y = 0; y < height; ++y)
-                {
-                    for (std::size_t x = 0; x < width; ++x)
-                    {
-                        //  Ref: https://isocpp.org/wiki/faq/input-output#print-char-or-ptr-as-number
-                        os << +at(x, y, z) << separator;
-                    }
-                    os << "\n";
-                }
-                os << "\n";
-            }
-            os << "\n";
-            return;
+            volume_.print(separator, os);
         }
 
-        friend std::ostream& operator<<(std::ostream& os, const VolumetricImage<ElementT>& rhs)
+        template<typename OStreamT = std::ostream>
+        requires(std::derived_from<std::remove_cvref_t<OStreamT>, std::ostream>)
+        friend std::ostream& operator<<(OStreamT& os, const VolumetricImage<ElementT>& rhs)
         {
-            const std::string separator = "\t";
-            rhs.print(separator, os);
+            rhs.print("\t", os);
             return os;
         }
 
-        VolumetricImage<ElementT>& operator+=(const VolumetricImage<ElementT>& rhs)
+        constexpr VolumetricImage<ElementT>& operator+=(const VolumetricImage<ElementT>& rhs)
         {
             check_size_same(rhs, *this);
-            std::transform(std::ranges::cbegin(data), std::ranges::cend(data), std::ranges::cbegin(rhs.data),
-                   std::ranges::begin(data), std::plus<>{});
+            volume_ += rhs.volume_;
             return *this;
         }
 
-        VolumetricImage<ElementT>& operator-=(const VolumetricImage<ElementT>& rhs)
+        constexpr VolumetricImage<ElementT>& operator-=(const VolumetricImage<ElementT>& rhs)
         {
             check_size_same(rhs, *this);
-            std::transform(std::ranges::cbegin(data), std::ranges::cend(data), std::ranges::cbegin(rhs.data),
-                   std::ranges::begin(data), std::minus<>{});
+            volume_ -= rhs.volume_;
             return *this;
         }
 
-        VolumetricImage<ElementT>& operator*=(const VolumetricImage<ElementT>& rhs)
+        constexpr VolumetricImage<ElementT>& operator*=(const VolumetricImage<ElementT>& rhs)
         {
             check_size_same(rhs, *this);
-            std::transform(std::ranges::cbegin(data), std::ranges::cend(data), std::ranges::cbegin(rhs.data),
-                   std::ranges::begin(data), std::multiplies<>{});
+            volume_ *= rhs.volume_;
             return *this;
         }
 
-        VolumetricImage<ElementT>& operator/=(const VolumetricImage<ElementT>& rhs)
+        constexpr VolumetricImage<ElementT>& operator/=(const VolumetricImage<ElementT>& rhs)
         {
             check_size_same(rhs, *this);
-            std::transform(std::ranges::cbegin(data), std::ranges::cend(data), std::ranges::cbegin(rhs.data),
-                   std::ranges::begin(data), std::divides<>{});
+            volume_ /= rhs.volume_;
             return *this;
         }
 
-        friend bool operator==(VolumetricImage<ElementT> const&, VolumetricImage<ElementT> const&) = default;
+        friend constexpr bool operator==(VolumetricImage<ElementT> const&, VolumetricImage<ElementT> const&) = default;
+        friend constexpr bool operator!=(VolumetricImage<ElementT> const&, VolumetricImage<ElementT> const&) = default;
 
-        friend bool operator!=(VolumetricImage<ElementT> const&, VolumetricImage<ElementT> const&) = default;
-
-        friend VolumetricImage<ElementT> operator+(VolumetricImage<ElementT> input1, const VolumetricImage<ElementT>& input2)
+        friend constexpr VolumetricImage<ElementT> operator+(VolumetricImage<ElementT> input1, const VolumetricImage<ElementT>& input2)
         {
             return input1 += input2;
         }
 
-        friend VolumetricImage<ElementT> operator-(VolumetricImage<ElementT> input1, const VolumetricImage<ElementT>& input2)
+        friend constexpr VolumetricImage<ElementT> operator-(VolumetricImage<ElementT> input1, const VolumetricImage<ElementT>& input2)
         {
             return input1 -= input2;
         }
 
-        friend VolumetricImage<ElementT> operator*(VolumetricImage<ElementT> input1, ElementT input2)
+        friend constexpr VolumetricImage<ElementT> operator*(VolumetricImage<ElementT> input1, const ElementT input2)
         {
             return multiplies(input1, input2);
         }
 
-        friend VolumetricImage<ElementT> operator*(ElementT input1, VolumetricImage<ElementT> input2)
+        friend constexpr VolumetricImage<ElementT> operator*(const ElementT input1, VolumetricImage<ElementT> input2)
         {
             return multiplies(input2, input1);
         }
-        
+
     private:
-        std::size_t width;
-        std::size_t height;
-        std::size_t depth;
-        std::vector<ElementT> data;
-        
-        void checkBoundary(const size_t x, const size_t y, const size_t z) const
-        {
-            if (x >= width)
-                throw std::out_of_range("Given x out of range!");
-            if (y >= height)
-                throw std::out_of_range("Given y out of range!");
-            if (z >= depth)
-                throw std::out_of_range("Given z out of range!");
-        }
+        Image<ElementT> volume_;
     };
 }
 
-
 #endif
-
