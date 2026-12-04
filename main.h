@@ -2178,6 +2178,54 @@ constexpr auto make_meta_transform_handler(std::string_view command_name_or_usag
     };
 }
 
+template <
+    typename Op,
+    bool AllowScalarFallback = true,
+    typename CheckingTypes = master_data_types,
+    typename OutputCheckingTypes = CheckingTypes,
+    string_token_range RangeT = std::span<const std::string_view>,
+    typename OStreamT = std::ostream
+>
+requires(std::derived_from<std::remove_cvref_t<OStreamT>, std::ostream>)
+constexpr void execute_unary_transform_command(
+    Workspace& workspace,
+    const RangeT& args,
+    OStreamT& os,
+    const std::string_view command_name,
+    const std::string_view op_label,
+    const std::string_view action_prefix,
+    const std::string_view action_suffix = "")
+{
+    auto transform_handler = make_meta_transform_handler<2, CheckingTypes, OutputCheckingTypes>(
+        command_name,
+        [op_label, action_prefix, action_suffix]<typename StreamT = std::ostream>(
+            const auto& filtered_args,
+            const std::string_view policy_str,
+            StreamT& os_inner)
+        requires(std::derived_from<std::remove_cvref_t<StreamT>, std::ostream>)
+        {
+            os_inner << action_prefix << filtered_args[0] << action_suffix;
+            if (!std::ranges::empty(policy_str))
+            {
+                os_inner << " (Policy: " << policy_str << ")";
+            }
+            os_inner << "...\n";
+
+            return [policy_str, op_label, &os_inner]<typename DataT>(DataT&& data) -> std::any
+            {
+                return execute_unary_data_op<Op, AllowScalarFallback>(
+                    std::forward<DataT>(data),
+                    policy_str,
+                    os_inner,
+                    op_label
+                );
+            };
+        }
+    );
+
+    transform_handler(workspace, args, os);
+}
+
 namespace handlers
 {
 
