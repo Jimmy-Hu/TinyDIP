@@ -1732,7 +1732,7 @@ public:
                 return false;
             };
 
-            auto update_out = [&](QueuedCommand& c, const std::string& new_out) -> bool
+            auto update_out = [&](CommandT& c, const std::string_view new_out) -> bool
             {
                 if (c.name == "copy" && std::ranges::size(c.args) >= 2)
                 {
