@@ -1418,12 +1418,18 @@ public:
 
 //  dispatch_data_operation template function implementation
 //  Generic helper to dynamically load and dispatch data (from memory or disk) to a processor lambda
-template <typename CheckingTypes = master_image_types, typename ProcessorFun, typename ImageLoaderFun>
-requires (std::invocable<ImageLoaderFun, const std::string_view, Workspace&> &&
-          std::invocable<ProcessorFun, std::invoke_result_t<ImageLoaderFun, const std::string_view, Workspace&>>)
+template <
+    typename CheckingTypes = master_image_types,
+    typename WorkspaceT,
+    typename ProcessorFun,
+    typename ImageLoaderFun
+>
+requires (std::same_as<std::remove_cvref_t<WorkspaceT>, Workspace> &&
+          std::invocable<ImageLoaderFun, const std::string_view, WorkspaceT&> &&
+          std::invocable<ProcessorFun, std::invoke_result_t<ImageLoaderFun, const std::string_view, WorkspaceT&>>)
 constexpr bool dispatch_data_operation(
     const std::string_view input_arg,
-    Workspace& workspace,
+    WorkspaceT& workspace,
     ImageLoaderFun&& image_loader,
     ProcessorFun&& processor)
 {
@@ -1447,12 +1453,7 @@ constexpr bool dispatch_data_operation(
     {
         const std::string_view clean_arg = sanitize_string_view(input_arg);
         const std::filesystem::path input_path = std::string(clean_arg);
-        std::string ext{};
-        if (input_path.has_extension())
-        {
-            ext = input_path.extension().string();
-            std::transform(ext.begin(), ext.end(), ext.begin(), [](unsigned char c) { return std::tolower(c); });
-        }
+        const std::string ext = get_lowercase_extension(input_path);
 
         if (ext == ".dbmp" || ext == ".csv")
         {
