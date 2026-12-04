@@ -163,7 +163,8 @@ namespace TinyDIP
     struct is_unsigned_data
         : std::bool_constant<
               std::is_unsigned_v<get_deep_scalar_t<T>> ||
-              std::is_same_v<get_deep_scalar_t<T>, TinyDIP::RGB>> {};
+              std::is_same_v<get_deep_scalar_t<T>, TinyDIP::RGB> ||
+              std::is_same_v<get_deep_scalar_t<T>, TinyDIP::YCbCr>> {};
 
     template <typename T> inline constexpr bool is_unsigned_data_v = is_unsigned_data<T>::value;
 
