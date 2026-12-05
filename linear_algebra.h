@@ -10,6 +10,7 @@
 #include <execution>
 #include <numeric>
 #include <ostream>
+#include <ranges>
 #include <stdexcept>
 #include <type_traits>
 #include <utility>
@@ -55,7 +56,8 @@ namespace linalg
     };
 
     template <typename T, typename OStreamT = std::ostream>
-    requires(std::derived_from<std::remove_cvref_t<OStreamT>, std::ostream>)
+    requires (std::derived_from<std::remove_cvref_t<OStreamT>, std::ostream> &&
+              requires(OStreamT& os, const T& val) { os << val; })
     std::ostream& operator<<(OStreamT& os, const Matrix<T>& M)
     {
         for (std::size_t r = 0; r < M.rows(); ++r)
