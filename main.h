@@ -149,6 +149,33 @@ constexpr std::string_view get_logical_non_policy_arg(const RangeT& args, const 
     return {};
 }
 
+template <string_token_range RangeT>
+requires std::assignable_from<std::ranges::range_reference_t<RangeT>, std::string_view>
+constexpr bool set_logical_non_policy_arg(
+    RangeT& target_args,
+    const int logical_idx,
+    const std::string_view new_val)
+{
+    if (logical_idx < 0)
+    {
+        return false;
+    }
+    int non_policy_seen = 0;
+    for (auto&& tok : target_args)
+    {
+        if (!is_execution_policy_token(std::string_view(tok)))
+        {
+            if (non_policy_seen == logical_idx)
+            {
+                tok = new_val;
+                return true;
+            }
+            ++non_policy_seen;
+        }
+    }
+    return false;
+}
+
 //  sanitize_string_view function implementation
 //  Helper for safely sanitizing cross-platform path strings and REPL tokens natively with zero allocations
 constexpr std::string_view sanitize_string_view(std::string_view sv)
