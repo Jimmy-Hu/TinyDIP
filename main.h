@@ -1633,6 +1633,8 @@ requires std::same_as<std::remove_cvref_t<std::ranges::range_value_t<RangeT>>, Q
 class PeepholeOptimizer
 {
 public:
+    using CommandT = std::remove_cvref_t<std::ranges::range_value_t<RangeT>>;
+
     template <typename OStreamT = std::ostream>
     requires(std::derived_from<std::remove_cvref_t<OStreamT>, std::ostream>)
     static void optimize(RangeT& pipeline, const CommandRegistry& registry, OStreamT& os)
@@ -1656,118 +1658,77 @@ public:
             auto it = std::ranges::begin(pipeline);
             const auto end = std::ranges::end(pipeline);
 
-            std::optional<QueuedCommand> pending_cmd;
+            std::optional<CommandT> pending_cmd;
 
-            auto push_to_optimized = [&](QueuedCommand&& cmd)
+            auto push_to_optimized = [&](CommandT&& cmd)
             {
                 if constexpr (requires { optimized_pipeline.emplace_back(std::move(cmd)); })
                 {
                     optimized_pipeline.emplace_back(std::move(cmd));
                 }
-                else
+                else if constexpr (requires { optimized_pipeline.push_back(std::move(cmd)); })
                 {
                     optimized_pipeline.push_back(std::move(cmd));
+                }
+                else
+                {
+                    optimized_pipeline.insert(std::ranges::end(optimized_pipeline), std::move(cmd));
                 }
             };
             
             // Dynamically evaluate schemas at runtime to find inputs and outputs for ANY registered command
-            auto get_io = [&](const QueuedCommand& c) -> std::pair<std::string, std::string>
+            auto get_io = [&](const CommandT& c) -> std::pair<std::string, std::string>
             {
                 if (c.name == "copy" && std::ranges::size(c.args) >= 2)
                 {
-                    return {c.args[0], c.args[1]};
+                    auto arg_it = std::ranges::begin(c.args);
+                    const std::string first_arg(*arg_it);
+                    ++arg_it;
+                    const std::string second_arg(*arg_it);
+                    return {first_arg, second_arg};
                 }
 
-                auto schema_opt = registry.get_schema(c.name);
-                if (schema_opt && schema_opt->in_idx != -1 && schema_opt->out_idx != -1)
+                const auto schema_opt = registry.get_schema(c.name);
+                if (schema_opt && (schema_opt->in_idx != -1 || schema_opt->out_idx != -1))
                 {
-                    std::string in_val = "";
-                    std::string out_val = "";
-                    std::size_t non_policy_count = 0;
-                    
-                    constexpr std::array<std::string_view, 4> policies = {"seq", "par", "par_unseq", "unseq"};
-
-                    // Zero-allocation loop tracking non-policy arguments securely using match_any
-                    for (const auto& arg : c.args)
+                    const std::string_view in_sv = get_logical_non_policy_arg(c.args, schema_opt->in_idx);
+                    const std::string_view out_sv = get_logical_non_policy_arg(c.args, schema_opt->out_idx);
+                    if ((schema_opt->in_idx == -1 || !in_sv.empty()) &&
+                        (schema_opt->out_idx == -1 || !out_sv.empty()))
                     {
-                        if (!match_any(arg, policies))
-                        {
-                            if (non_policy_count == static_cast<std::size_t>(schema_opt->in_idx))
-                            {
-                                in_val = arg;
-                            }
-                            if (non_policy_count == static_cast<std::size_t>(schema_opt->out_idx))
-                            {
-                                out_val = arg;
-                            }
-                            ++non_policy_count;
-                        }
-                    }
-                    
-                    if (!in_val.empty() && !out_val.empty())
-                    {
-                        return {in_val, out_val};
+                        return {std::string(in_sv), std::string(out_sv)};
                     }
                 }
                 return {"", ""};
             };
 
-            auto update_arg_by_schema = [&](QueuedCommand& c, int logical_idx, const std::string& new_val) -> bool
-            {
-                std::size_t non_policy_count = 0;
-                constexpr std::array<std::string_view, 4> policies = {"seq", "par", "par_unseq", "unseq"};
-                
-                for (std::size_t i = 0; i < std::ranges::size(c.args); ++i)
-                {
-                    const auto& arg = c.args[i];
-                    if (!match_any(arg, policies))
-                    {
-                        if (non_policy_count == static_cast<std::size_t>(logical_idx))
-                        {
-                            c.args[i] = new_val;
-                            return true;
-                        }
-                        ++non_policy_count;
-                    }
-                }
-                return false;
-            };
-
-            auto update_in = [&](QueuedCommand& c, const std::string& new_in) -> bool
+            auto update_in = [&](CommandT& c, const std::string_view new_in) -> bool
             {
                 if (c.name == "copy" && std::ranges::size(c.args) >= 2)
                 {
-                    c.args[0] = new_in;
+                    *std::ranges::begin(c.args) = new_in;
                     return true;
                 }
-                
-                auto schema_opt = registry.get_schema(c.name);
-                if (schema_opt && schema_opt->in_idx != -1)
-                {
-                    return update_arg_by_schema(c, schema_opt->in_idx, new_in);
-                }
-                return false;
+                const auto schema_opt = registry.get_schema(c.name);
+                return schema_opt && set_logical_non_policy_arg(c.args, schema_opt->in_idx, new_in);
             };
 
             auto update_out = [&](CommandT& c, const std::string_view new_out) -> bool
             {
                 if (c.name == "copy" && std::ranges::size(c.args) >= 2)
                 {
-                    c.args[1] = new_out;
+                    auto arg_it = std::ranges::begin(c.args);
+                    ++arg_it;
+                    *arg_it = new_out;
                     return true;
                 }
-                
-                auto schema_opt = registry.get_schema(c.name);
-                if (schema_opt && schema_opt->out_idx != -1)
-                {
-                    return update_arg_by_schema(c, schema_opt->out_idx, new_out);
-                }
-                return false;
+                const auto schema_opt = registry.get_schema(c.name);
+                return schema_opt && set_logical_non_policy_arg(c.args, schema_opt->out_idx, new_out);
             };
 
             while (it != end || pending_cmd.has_value())
             {
-                QueuedCommand cmd1;
+                CommandT cmd1;
                 if (pending_cmd.has_value())
                 {
                     cmd1 = std::move(pending_cmd.value());
@@ -1782,31 +1743,29 @@ public:
                 // 1. Identify Redundant Scalar Math (Multiply by 1.0)
                 if (cmd1.name == "multiply" && std::ranges::size(cmd1.args) >= 3)
                 {
-                    const std::string_view factor = cmd1.args.back();
-                    const std::string_view clean_factor = sanitize_string_view(factor);
+                    const std::string_view factor = get_logical_non_policy_arg(cmd1.args, 2);
                     double factor_val = 0.0;
-                    
-                    auto [ptr, ec] = std::from_chars(clean_factor.data(), clean_factor.data() + std::ranges::size(clean_factor), factor_val);
-                    
-                    if (ec == std::errc() && factor_val == 1.0)
+                    if (try_parse_exact_arithmetic(factor, factor_val) && factor_val == 1.0)
                     {
                         auto [cmd1_in, cmd1_out] = get_io(cmd1);
-                        
-                        os << "  [Peephole Optimizer] Detected Identity operation: 'multiply' by 1.0.\n";
-                        os << "  [Peephole Optimizer] Downgrading to zero-overhead 'copy'.\n";
-                        
-                        QueuedCommand copy_cmd;
-                        copy_cmd.name = "copy";
-                        copy_cmd.args = {cmd1_in, cmd1_out};
-                        cmd1 = std::move(copy_cmd);
-                        changed = true;
+                        if (!cmd1_in.empty() && !cmd1_out.empty())
+                        {
+                            os << "  [Peephole Optimizer] Detected Identity operation: 'multiply' by 1.0.\n";
+                            os << "  [Peephole Optimizer] Downgrading to zero-overhead 'copy'.\n";
+                            
+                            CommandT copy_cmd;
+                            copy_cmd.name = "copy";
+                            copy_cmd.args = {cmd1_in, cmd1_out};
+                            cmd1 = std::move(copy_cmd);
+                            changed = true;
+                        }
                     }
                 }
 
                 // Try to fetch cmd2 to check pairs
                 if (!pending_cmd.has_value() && it != end)
                 {
-                    QueuedCommand cmd2 = std::move(*it);
+                    CommandT cmd2 = std::move(*it);
                     ++it;
 
                     auto [cmd1_in, cmd1_out] = get_io(cmd1);
@@ -1816,12 +1775,14 @@ public:
                     {
                         // A. Inverses
                         if ((cmd1.name == "dct2" && cmd2.name == "idct2") ||
-                            (cmd1.name == "idct2" && cmd2.name == "dct2"))
+                            (cmd1.name == "idct2" && cmd2.name == "dct2") ||
+                            (cmd1.name == "dct3" && cmd2.name == "idct3") ||
+                            (cmd1.name == "idct3" && cmd2.name == "dct3"))
                         {
                             os << "  [Peephole Optimizer] Detected redundant inverse chain: '" << cmd1.name << "' -> '" << cmd2.name << "'.\n";
                             os << "  [Peephole Optimizer] Collapsing chain into zero-overhead 'copy' (" << cmd1_in << " -> " << cmd2_out << ").\n";
                             
-                            QueuedCommand copy_cmd;
+                            CommandT copy_cmd;
                             copy_cmd.name = "copy";
                             copy_cmd.args = {cmd1_in, cmd2_out};
                             push_to_optimized(std::move(copy_cmd));
