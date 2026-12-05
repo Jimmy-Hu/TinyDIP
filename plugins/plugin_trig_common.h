@@ -54,7 +54,8 @@ namespace handlers
             string_token_range RangeT = std::span<const std::string_view>,
             typename OStreamT = std::ostream
         >
-        requires(std::derived_from<std::remove_cvref_t<OStreamT>, std::ostream>)
+        requires (std::derived_from<std::remove_cvref_t<OStreamT>, std::ostream> &&
+                  requires(double v) { TrigOp::apply(v); })
         constexpr void execute_trig_command(
             Workspace& workspace,
             const RangeT& args,
