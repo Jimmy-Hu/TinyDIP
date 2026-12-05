@@ -2110,7 +2110,7 @@ struct MetaTransformHandler
     SetupFun setup_fun_;
 
     template <
-        string_token_range RangeT,
+        string_token_range RangeT = std::span<const std::string_view>,
         typename ImageLoaderFun = MetaImageIO::Loader,
         typename ImageSaverFun = MetaImageIO::Saver,
         typename OStreamT = std::ostream
@@ -2132,8 +2132,10 @@ struct MetaTransformHandler
             return;
         }
 
-        const std::string_view input_arg = filtered_args[0];
-        const std::string_view output_arg = filtered_args[1];
+        auto arg_it = std::ranges::begin(filtered_args);
+        const std::string_view input_arg(*arg_it);
+        ++arg_it;
+        const std::string_view output_arg(*arg_it);
 
         std::optional<std::any> final_result_opt{};
 
@@ -2155,25 +2157,7 @@ struct MetaTransformHandler
         if (final_result_opt.has_value())
         {
             std::any output_any = std::move(*final_result_opt);
-
-            bool handled = false;
-            auto try_save_output = [&]<typename OutT>() -> bool
-            {
-                if (output_any.type() == typeid(OutT))
-                {
-                    image_saver_fun(output_arg, workspace, std::move(std::any_cast<OutT&>(output_any)));
-                    os << "Saved to " << output_arg << "\n";
-                    handled = true;
-                    return true;
-                }
-                return false;
-            };
-
-            if (!match_any_type<OutputCheckingTypes>(try_save_output))
-            {
-                os << "Error: Output type from processor is unknown or unsupported. Type Name: [" 
-                   << output_any.type().name() << "]\n";
-            }
+            save_or_report_data_any<OutputCheckingTypes>(output_any, output_arg, workspace, os, image_saver_fun);
         }
     }
 };
