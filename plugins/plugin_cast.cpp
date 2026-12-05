@@ -1,6 +1,7 @@
 /* Developed by Jimmy Hu */
 /* Isolated Compilation Unit for cast command */
 
+#include <ranges>
 #include <variant>
 #include "plugin_api.h"
 
@@ -103,7 +104,7 @@ namespace cast_detail
     {
         const auto& type_map = get_target_type_map();
         const std::string key = canonicalize_target_type_key(raw_type_str);
-        if (const auto it = type_map.find(key); it != type_map.end())
+        if (const auto it = type_map.find(key); it != std::ranges::cend(type_map))
         {
             std::visit(
                 [&]<typename TargetT>(std::type_identity<TargetT>)
@@ -121,7 +122,7 @@ namespace cast_detail
     inline bool is_recognized_target_type(const std::string_view raw_type_str)
     {
         const auto& type_map = get_target_type_map();
-        return type_map.find(canonicalize_target_type_key(raw_type_str)) != type_map.end();
+        return type_map.find(canonicalize_target_type_key(raw_type_str)) != std::ranges::cend(type_map);
     }
 
     template <typename OutPixelT, std::size_t N, typename DstChT, typename SrcElemT>
