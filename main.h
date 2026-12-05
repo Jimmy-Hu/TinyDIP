@@ -165,6 +165,22 @@ constexpr std::string_view sanitize_string_view(std::string_view sv)
     return sv;
 }
 
+//  get_lowercase_extension function implementation
+inline std::string get_lowercase_extension(const std::filesystem::path& path)
+{
+    if (!path.has_extension())
+    {
+        return {};
+    }
+    std::string ext = path.extension().string();
+    std::ranges::transform(
+        ext,
+        ext.begin(),
+        [](const unsigned char c) { return static_cast<char>(std::tolower(c)); }
+    );
+    return ext;
+}
+
 //  iequals function implementation
 //  Helper for zero-allocation, compile-time case-insensitive string comparison
 constexpr bool iequals(const std::string_view a, const std::string_view b)
