@@ -362,6 +362,21 @@ T parse_arg(const std::string_view sv)
     return result;
 }
 
+template <typename T>
+requires (std::is_arithmetic_v<T> && !std::same_as<T, bool>)
+[[nodiscard]] constexpr bool try_parse_exact_arithmetic(const std::string_view sv, T& out) noexcept
+{
+    const std::string_view clean_sv = sanitize_string_view(sv);
+    if (clean_sv.empty())
+    {
+        return false;
+    }
+    const char* const first = clean_sv.data();
+    const char* const last = first + clean_sv.size();
+    const auto [ptr, ec] = std::from_chars(first, last, out);
+    return ec == std::errc() && ptr == last;
+}
+
 // ------------------------------------------------------------------------------------
 //  Iterable Container Detection Traits
 // ------------------------------------------------------------------------------------
