@@ -2094,6 +2094,37 @@ constexpr auto make_meta_scalar_handler(std::string_view command_name_or_usage, 
 }
 
 
+template <
+    typename OutputCheckingTypes,
+    typename OStreamT = std::ostream,
+    typename ImageSaverFun = MetaImageIO::Saver
+>
+requires(std::derived_from<std::remove_cvref_t<OStreamT>, std::ostream>)
+constexpr void save_or_report_data_any(
+    std::any& output_any,
+    const std::string_view output_arg,
+    Workspace& workspace,
+    OStreamT& os,
+    ImageSaverFun&& image_saver_fun = ImageSaverFun{})
+{
+    auto try_save_output = [&]<typename OutT>() -> bool
+    {
+        if (output_any.type() == typeid(OutT))
+        {
+            image_saver_fun(output_arg, workspace, std::move(std::any_cast<OutT&>(output_any)));
+            os << "Saved to " << output_arg << "\n";
+            return true;
+        }
+        return false;
+    };
+
+    if (!match_any_type<OutputCheckingTypes>(try_save_output))
+    {
+        os << "Error: Output type from processor is unknown or unsupported. Type Name: ["
+           << output_any.type().name() << "]\n";
+    }
+}
+
 //  MetaTransformHandler template struct implementation
 //  Generic Meta Handler strictly refactoring transform commands like abs, bicubic_resize, dct2, dct3, idct2, and lanczos_resample
 template <
