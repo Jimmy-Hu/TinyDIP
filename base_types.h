@@ -78,15 +78,20 @@ namespace TinyDIP
         template<typename PixelT, std::size_t N, typename BinaryOp>
         requires (
             (N == 3) &&
+            std::is_aggregate_v<PixelT> &&
+            std::is_bounded_array_v<decltype(PixelT::channels)> &&
+            (std::extent_v<decltype(PixelT::channels)> == 3) &&
             std::copy_constructible<BinaryOp> &&
-            requires(const PixelT& lhs, const PixelT& rhs, const BinaryOp& op)
-            {
-                PixelT{
-                    static_cast<std::remove_cvref_t<decltype(lhs.channels[0])>>(op(lhs.channels[0], rhs.channels[0])),
-                    static_cast<std::remove_cvref_t<decltype(lhs.channels[1])>>(op(lhs.channels[1], rhs.channels[1])),
-                    static_cast<std::remove_cvref_t<decltype(lhs.channels[2])>>(op(lhs.channels[2], rhs.channels[2]))
-                };
-            }
+            std::invocable<
+                const BinaryOp&,
+                const std::remove_extent_t<decltype(PixelT::channels)>&,
+                const std::remove_extent_t<decltype(PixelT::channels)>&> &&
+            std::convertible_to<
+                std::invoke_result_t<
+                    const BinaryOp&,
+                    const std::remove_extent_t<decltype(PixelT::channels)>&,
+                    const std::remove_extent_t<decltype(PixelT::channels)>&>,
+                std::remove_extent_t<decltype(PixelT::channels)>>
         )
         [[nodiscard]] constexpr PixelT apply_channel3_op(
             const PixelT& lhs,
