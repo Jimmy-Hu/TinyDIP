@@ -35,7 +35,9 @@ namespace handlers
         string_token_range RangeT = std::span<const std::string_view>,
         typename OStreamT = std::ostream
     >
-    requires(std::derived_from<std::remove_cvref_t<OStreamT>, std::ostream>)
+    requires (TinyDIP::is_tuple<CheckingTypes>::value &&
+              TinyDIP::is_tuple<OutputCheckingTypes>::value &&
+              std::derived_from<std::remove_cvref_t<OStreamT>, std::ostream>)
     constexpr auto abs(
         Workspace& workspace,
         const RangeT& args,
@@ -62,6 +64,7 @@ using complex_abs_output_types = tuple_cat_t<
 using histogram_types = master_histogram_types;
 
 template <typename CheckingTypes, typename OutputCheckingTypes = CheckingTypes>
+requires (TinyDIP::is_tuple<CheckingTypes>::value && TinyDIP::is_tuple<OutputCheckingTypes>::value)
 inline void register_abs_slice(CommandRegistry& registry)
 {
     register_plugin_command(
