@@ -97,7 +97,18 @@ namespace TinyDIP
             const PixelT& lhs,
             const PixelT& rhs,
             const BinaryOp op
-        ) noexcept
+        ) noexcept(
+            std::is_nothrow_invocable_v<
+                const BinaryOp&,
+                const std::remove_extent_t<decltype(PixelT::channels)>&,
+                const std::remove_extent_t<decltype(PixelT::channels)>&> &&
+            std::is_nothrow_convertible_v<
+                std::invoke_result_t<
+                    const BinaryOp&,
+                    const std::remove_extent_t<decltype(PixelT::channels)>&,
+                    const std::remove_extent_t<decltype(PixelT::channels)>&>,
+                std::remove_extent_t<decltype(PixelT::channels)>>
+        )
         {
             using ChanT = std::remove_cvref_t<decltype(lhs.channels[0])>;
             return PixelT{
