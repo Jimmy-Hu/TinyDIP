@@ -102,7 +102,7 @@ private:
             builtin_descriptions_,
             [name](const auto& entry) constexpr noexcept { return entry.first == name; }
         );
-        return (it != builtin_descriptions_.end()) ? it->second : std::string_view{};
+        return (it != std::ranges::cend(builtin_descriptions_)) ? it->second : std::string_view{};
     }
 
 public:
