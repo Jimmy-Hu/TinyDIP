@@ -177,6 +177,14 @@ namespace TinyDIP
     private:
         Image<ElementT> volume_;
     };
+    template <typename T>
+    struct is_VolumetricImage : std::false_type {};
+
+    template <typename ElementT>
+    struct is_VolumetricImage<VolumetricImage<ElementT>> : std::true_type {};
+
+    template <typename T>
+    inline constexpr bool is_VolumetricImage_v = is_VolumetricImage<std::remove_cvref_t<T>>::value;
 }
 
 #endif
