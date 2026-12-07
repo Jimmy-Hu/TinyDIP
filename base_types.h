@@ -110,11 +110,11 @@ namespace TinyDIP
                 std::remove_extent_t<decltype(PixelT::channels)>>
         )
         {
-            using ChanT = std::remove_cvref_t<decltype(lhs.channels[0])>;
+            using ChanT = std::remove_extent_t<decltype(PixelT::channels)>;
             return PixelT{
-                static_cast<ChanT>(op(lhs.channels[0], rhs.channels[0])),
-                static_cast<ChanT>(op(lhs.channels[1], rhs.channels[1])),
-                static_cast<ChanT>(op(lhs.channels[2], rhs.channels[2]))
+                static_cast<ChanT>(std::invoke(op, lhs.channels[0], rhs.channels[0])),
+                static_cast<ChanT>(std::invoke(op, lhs.channels[1], rhs.channels[1])),
+                static_cast<ChanT>(std::invoke(op, lhs.channels[2], rhs.channels[2]))
             };
         }
 
