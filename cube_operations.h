@@ -3,11 +3,14 @@
 #ifndef VolumetricImageOperations_H
 #define VolumetricImageOperations_H
 
+#include <cassert>
 #include <concepts>
 #include <execution>
-#include <fstream>
-#include <numbers>
-#include <string>
+#include <functional>
+#include <stdexcept>
+#include <type_traits>
+#include <utility>
+#include <vector>
 #include "base_types.h"
 #include "basic_functions.h"
 #include "cube.h"
