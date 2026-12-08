@@ -109,7 +109,7 @@ namespace TinyDIP
         [[nodiscard]] constexpr const Image<ElementT>& asImage() const noexcept { return volume_; }
 
         template<typename OStreamT = std::ostream>
-        requires(std::derived_from<std::remove_cvref_t<OStreamT>, std::ostream>)
+        requires(is_printable_image_element<ElementT, OStreamT>)
         void print(std::string_view separator = "\t", OStreamT& os = std::cout) const
         {
             volume_.print(separator, os);
