@@ -116,7 +116,7 @@ namespace TinyDIP
         }
 
         template<typename OStreamT = std::ostream>
-        requires(std::derived_from<std::remove_cvref_t<OStreamT>, std::ostream>)
+        requires(is_printable_image_element<ElementT, OStreamT>)
         friend std::ostream& operator<<(OStreamT& os, const VolumetricImage<ElementT>& rhs)
         {
             rhs.print("\t", os);
