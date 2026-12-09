@@ -73,7 +73,8 @@ namespace TinyDIP
 
         //  print_value template function implementation
         template <typename T, typename OStreamT = std::ostream>
-        requires(std::derived_from<std::remove_cvref_t<OStreamT>, std::ostream>)
+        requires (std::derived_from<std::remove_cvref_t<OStreamT>, std::ostream> &&
+                  requires(OStreamT& os, const T& val) { os << val; })
         constexpr void print_value(OStreamT& os, const T& value)
         {
             #if defined(__cpp_lib_print)
