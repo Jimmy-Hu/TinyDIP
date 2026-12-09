@@ -21,6 +21,8 @@ extern "C" TINYDIP_PLUGIN_EXPORT void register_plugin_commands(CommandRegistry& 
 //  Helper to register a command handler taking (Workspace&, std::span<const std::string_view>, std::ostream&)
 //  without repeating redundant wrapper lambdas or local IOSchema constants in every plugin translation unit.
 template <typename HandlerCallable>
+requires (std::invocable<std::decay_t<HandlerCallable>&, Workspace&, std::span<const std::string_view>, std::ostream&> &&
+          std::constructible_from<CommandHandler, HandlerCallable>)
 inline void register_plugin_command(
     CommandRegistry& registry,
     const std::string_view name,
