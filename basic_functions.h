@@ -292,10 +292,10 @@ namespace TinyDIP
     };
 
     template<typename Alloc, typename OldType, typename NewType>
-    requires requires
+    requires (std::is_class_v<Alloc> && requires
     {
         typename std::allocator_traits<Alloc>::template rebind_alloc<NewType>;
-    }
+    })
     struct rebind_container_arg<Alloc, OldType, NewType>
     {
         using type =
