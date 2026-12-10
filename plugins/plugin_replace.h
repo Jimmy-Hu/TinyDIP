@@ -8,18 +8,6 @@
 
 namespace handlers
 {
-    namespace detail_replace
-    {
-        template <typename ExecPolicy, typename DecayedT, typename ElemT>
-        concept policy_replaceable_range =
-            std::ranges::forward_range<DecayedT> &&
-            std::is_lvalue_reference_v<std::ranges::range_reference_t<DecayedT>> &&
-            requires(ExecPolicy&& pol, DecayedT& r, const ElemT& a, const ElemT& b)
-            {
-                std::replace(std::forward<ExecPolicy>(pol), std::ranges::begin(r), std::ranges::end(r), a, b);
-            };
-    }
-
     //  replace template function implementation (Optimized for Chain of Responsibility)
     template <
         typename CheckingDataTypes = master_data_types,
@@ -30,6 +18,8 @@ namespace handlers
         typename OStreamT = std::ostream
     >
     requires(
+        TinyDIP::is_tuple<CheckingDataTypes>::value and
+        TinyDIP::is_tuple<CheckingScalarTypes>::value and
         std::invocable<ImageLoaderFun, const std::string_view, Workspace&> and
         std::invocable<ImageSaverFun, const std::string_view, Workspace&, TinyDIP::Image<TinyDIP::RGB>&&> and
         std::invocable<ImageSaverFun, const std::string_view, Workspace&, TinyDIP::Image<double>&&> and
@@ -123,17 +113,32 @@ namespace handlers
                             new_val
                         );
                     }
-                    else if constexpr (detail_replace::policy_replaceable_range<ExecPolicy, DecayedT, ActualElementT>)
+                    else if constexpr (std::ranges::forward_range<DecayedT>)
                     {
-                        DecayedT result = data;
-                        std::replace(
-                            std::forward<ExecPolicy>(exec_policy),
-                            std::ranges::begin(result),
-                            std::ranges::end(result),
-                            target_val,
-                            new_val
-                        );
-                        return result;
+                        if constexpr (
+                            std::is_lvalue_reference_v<std::ranges::range_reference_t<DecayedT>> &&
+                            std::indirectly_writable<std::ranges::iterator_t<DecayedT>, const ActualElementT&> &&
+                            std::indirect_binary_predicate<std::ranges::equal_to, std::ranges::iterator_t<DecayedT>, const ActualElementT*>
+                        )
+                        {
+                            DecayedT result = data;
+                            std::replace(
+                                std::forward<ExecPolicy>(exec_policy),
+                                std::ranges::begin(result),
+                                std::ranges::end(result),
+                                target_val,
+                                new_val
+                            );
+                            return result;
+                        }
+                        else
+                        {
+                            if (not std::ranges::empty(policy_str))
+                            {
+                                std::print(os, "Warning: Execution policy requested but not supported for this data type/operation. Falling back to default.\n");
+                            }
+                            return exec_default();
+                        }
                     }
                     else
                     {
@@ -165,6 +170,7 @@ namespace handlers
 }
 
 template <typename CheckingDataTypes, typename CheckingScalarTypes>
+requires (TinyDIP::is_tuple<CheckingDataTypes>::value && TinyDIP::is_tuple<CheckingScalarTypes>::value)
 inline void register_replace_slice(CommandRegistry& registry)
 {
     register_plugin_command(
