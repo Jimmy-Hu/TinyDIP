@@ -1984,6 +1984,31 @@ constexpr std::any dispatch_policy_string(
     }
 }
 
+
+template <
+    typename Op,
+    bool AllowScalarFallback = true,
+    typename DataT,
+    typename OStreamT = std::ostream
+>
+requires (std::derived_from<std::remove_cvref_t<OStreamT>, std::ostream> &&
+          std::default_initializable<Op> &&
+          (!std::is_void_v<std::remove_cvref_t<DataT>>))
+constexpr std::any execute_unary_data_op(
+    DataT&& data,
+    const std::string_view policy_str,
+    OStreamT& os,
+    const std::string_view op_label)
+{
+    return execute_unary_data_op_with<AllowScalarFallback>(
+        Op{},
+        std::forward<DataT>(data),
+        policy_str,
+        os,
+        op_label
+    );
+}
+
 //  store_or_print_scalar_any template function implementation
 //  Shared scalar result handler for MetaScalarHandler and distance commands
 template <typename OStreamT = std::ostream>
