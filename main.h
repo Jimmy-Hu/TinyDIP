@@ -1985,6 +1985,162 @@ constexpr std::any dispatch_policy_string(
 }
 
 
+//  execute_unary_data_op_with / execute_unary_data_op template function implementations
+//  Shared unary dispatcher across Image, Histogram, nested input_range (via recursive_transform), and scalar types.
+//  Supports both stateless `Op` structs (`execute_unary_data_op<Op>`) and stateful `op` instances (`execute_unary_data_op_with(op, ...)`).
+template <
+    bool AllowScalarFallback = true,
+    typename OpInstance,
+    typename DataT,
+    typename OStreamT = std::ostream
+>
+requires (std::derived_from<std::remove_cvref_t<OStreamT>, std::ostream> &&
+          std::is_object_v<OpInstance> &&
+          (!std::is_void_v<std::remove_cvref_t<DataT>>))
+constexpr std::any execute_unary_data_op_with(
+    const OpInstance& op,
+    DataT&& data,
+    const std::string_view policy_str,
+    OStreamT& os,
+    const std::string_view op_label)
+{
+    using DecayedDataT = std::remove_cvref_t<DataT>;
+
+    auto invoke_leaf = [&op, op_label]<typename ElemT>(ElemT&& element)
+    {
+        using DepOpT = std::conditional_t<false, ElemT, OpInstance>;
+        if constexpr (requires(const DepOpT& dep_op, ElemT&& elem) { dep_op.apply_leaf(std::forward<ElemT>(elem)); })
+        {
+            return static_cast<const DepOpT&>(op).apply_leaf(std::forward<ElemT>(element));
+        }
+        else if constexpr (requires(const DepOpT& dep_op, ElemT&& elem) { dep_op.apply(std::forward<ElemT>(elem)); })
+        {
+            return static_cast<const DepOpT&>(op).apply(std::forward<ElemT>(element));
+        }
+        else
+        {
+            throw std::invalid_argument(
+                std::string("Input container element type does not support ") + std::string(op_label) + "."
+            );
+            using RetT = std::remove_cvref_t<ElemT>;
+            return RetT{};
+        }
+    };
+
+    auto exec_default = [&]() -> std::any
+    {
+        if constexpr (TinyDIP::is_Image<DecayedDataT>::value || TinyDIP::is_Histogram<DecayedDataT>::value)
+        {
+            if constexpr (requires(const OpInstance& o, DataT&& d) { o.apply(std::forward<DataT>(d)); })
+            {
+                return op.apply(std::forward<DataT>(data));
+            }
+            else
+            {
+                constexpr std::string_view kind = TinyDIP::is_Image<DecayedDataT>::value ? "image" : "histogram";
+                throw std::invalid_argument(
+                    std::string("Input ") + std::string(kind) + " type does not support " + std::string(op_label) + "."
+                );
+            }
+        }
+        else if constexpr (std::ranges::input_range<DecayedDataT>)
+        {
+            if constexpr (AllowScalarFallback ||
+                          requires(const OpInstance& o, DataT& d) { o.apply_leaf(*std::ranges::begin(d)); } ||
+                          requires(const OpInstance& o, DataT& d) { o.apply(*std::ranges::begin(d)); })
+            {
+                return TinyDIP::recursive_transform<TinyDIP::recursive_depth<DecayedDataT>()>(
+                    invoke_leaf,
+                    std::forward<DataT>(data)
+                );
+            }
+            else
+            {
+                throw std::invalid_argument(
+                    std::string("Input container type does not support ") + std::string(op_label) + "."
+                );
+            }
+        }
+        else if constexpr (AllowScalarFallback)
+        {
+            if constexpr (requires(const OpInstance& o, DataT&& d) { o.apply(std::forward<DataT>(d)); })
+            {
+                return op.apply(std::forward<DataT>(data));
+            }
+            else if constexpr (requires(const OpInstance& o, DataT&& d) { o.apply_leaf(std::forward<DataT>(d)); })
+            {
+                return op.apply_leaf(std::forward<DataT>(data));
+            }
+            else
+            {
+                throw std::invalid_argument(
+                    std::string("Input data type does not support ") + std::string(op_label) + "."
+                );
+            }
+        }
+        else
+        {
+            throw std::invalid_argument(
+                std::string("Input data type does not support ") + std::string(op_label) + "."
+            );
+        }
+        return std::any{};
+    };
+
+    auto exec_policy = [&]<typename ExecPolicy>(ExecPolicy&& exec_policy) -> std::any
+        requires std::is_execution_policy_v<std::remove_cvref_t<ExecPolicy>>
+    {
+        auto fallback_with_warning = [&](const std::string_view kind_label) -> std::any
+        {
+            if (!std::ranges::empty(policy_str))
+            {
+                os << "Warning: Execution policy requested but not supported for this " << kind_label << "/operation. Falling back to default.\n";
+            }
+            return exec_default();
+        };
+
+        if constexpr (TinyDIP::is_Image<DecayedDataT>::value || TinyDIP::is_Histogram<DecayedDataT>::value)
+        {
+            if constexpr (requires(const OpInstance& o, ExecPolicy&& p, DataT&& d) { o.apply(std::forward<ExecPolicy>(p), std::forward<DataT>(d)); })
+            {
+                return op.apply(std::forward<ExecPolicy>(exec_policy), std::forward<DataT>(data));
+            }
+            else
+            {
+                constexpr std::string_view kind = TinyDIP::is_Image<DecayedDataT>::value ? "image type" : "histogram type";
+                return fallback_with_warning(kind);
+            }
+        }
+        else if constexpr (std::ranges::input_range<DecayedDataT>)
+        {
+            if constexpr (AllowScalarFallback ||
+                          requires(const OpInstance& o, DataT& d) { o.apply_leaf(*std::ranges::begin(d)); } ||
+                          requires(const OpInstance& o, DataT& d) { o.apply(*std::ranges::begin(d)); })
+            {
+                return TinyDIP::recursive_transform<TinyDIP::recursive_depth<DecayedDataT>()>(
+                    std::forward<ExecPolicy>(exec_policy),
+                    invoke_leaf,
+                    std::forward<DataT>(data)
+                );
+            }
+            else
+            {
+                return fallback_with_warning("data type");
+            }
+        }
+        else if constexpr (AllowScalarFallback && requires(const OpInstance& o, ExecPolicy&& p, DataT&& d) { o.apply(std::forward<ExecPolicy>(p), std::forward<DataT>(d)); })
+        {
+            return op.apply(std::forward<ExecPolicy>(exec_policy), std::forward<DataT>(data));
+        }
+        else
+        {
+            return fallback_with_warning("data type");
+        }
+    };
+
+    return dispatch_policy_string(policy_str, exec_policy, exec_default, os);
+}
+
 template <
     typename Op,
     bool AllowScalarFallback = true,
