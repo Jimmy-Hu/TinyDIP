@@ -1593,6 +1593,21 @@ requires TinyDIP::is_tuple<ConvertibleTypes>::value
     return parse_arg<TargetT>(clean_arg);
 }
 
+template <typename OStreamT = std::ostream>
+requires(std::derived_from<std::remove_cvref_t<OStreamT>, std::ostream>)
+constexpr void print_policy_banner(
+    OStreamT& os,
+    const std::string_view message_without_newline,
+    const std::string_view policy_str)
+{
+    os << message_without_newline;
+    if (!std::ranges::empty(policy_str))
+    {
+        os << " (Policy: " << policy_str << ")";
+    }
+    os << "...\n";
+}
+
 //  CommandHandler type alias definition
 //  Modern C++ Standard Function signature for highly robust, state-injected execution
 using CommandHandler = std::function<void(Workspace&, std::span<const std::string_view>, std::ostream&)>;
