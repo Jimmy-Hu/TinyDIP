@@ -1546,6 +1546,53 @@ constexpr bool dispatch_data_operation(
     }
 }
 
+
+template <std::semiregular TargetT, typename ConvertibleTypes = core_numeric_types>
+requires TinyDIP::is_tuple<ConvertibleTypes>::value
+[[nodiscard]] TargetT resolve_workspace_or_parsed_arg(
+    const std::string_view raw_arg,
+    const Workspace& workspace)
+{
+    const std::string_view clean_arg = sanitize_string_view(raw_arg);
+    if (clean_arg.starts_with('$'))
+    {
+        const std::string_view var_name = clean_arg.substr(1);
+        if (const auto* exact_ptr = workspace.retrieve<TargetT>(var_name))
+        {
+            return *exact_ptr;
+        }
+
+        TargetT converted_val{};
+        const bool matched = match_any_type<ConvertibleTypes>(
+            [&]<typename SourceT>() -> bool
+            {
+                if constexpr (std::convertible_to<SourceT, TargetT>)
+                {
+                    if (const auto* ptr = workspace.retrieve<SourceT>(var_name))
+                    {
+                        converted_val = static_cast<TargetT>(*ptr);
+                        return true;
+                    }
+                }
+                return false;
+            }
+        );
+
+        if (matched)
+        {
+            return converted_val;
+        }
+
+        throw std::invalid_argument(
+            std::string("Memory variable '") + std::string(clean_arg) +
+            "' not found or incompatible with target type [" +
+            std::string(get_type_name<TargetT>()) + "]."
+        );
+    }
+
+    return parse_arg<TargetT>(clean_arg);
+}
+
 //  CommandHandler type alias definition
 //  Modern C++ Standard Function signature for highly robust, state-injected execution
 using CommandHandler = std::function<void(Workspace&, std::span<const std::string_view>, std::ostream&)>;
