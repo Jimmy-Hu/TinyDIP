@@ -453,7 +453,8 @@ namespace TinyDIP
 
     #ifdef USE_BOOST_MULTIDIMENSIONAL_ARRAY
     //  Multiplication
-    template<is_multiplicable T1, is_multiplicable T2>
+    template<typename T1, typename T2>
+    requires(std::invocable<std::multiplies<>, const T1&, const T2&>)
     constexpr auto element_wise_multiplication(const T1& input1, const T2& input2)
     {
         return input1 * input2;
