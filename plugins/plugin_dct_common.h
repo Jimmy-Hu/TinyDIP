@@ -10,6 +10,14 @@ namespace handlers
 {
     namespace detail_dct
     {
+        template <typename DctOp, typename TupleT>
+        inline constexpr bool is_dct_op_for_tuple_v = false;
+
+        template <typename DctOp, typename... Ts>
+        inline constexpr bool is_dct_op_for_tuple_v<DctOp, std::tuple<Ts...>> =
+            (sizeof...(Ts) > 0) &&
+            ((requires(const Ts& x) { { DctOp::apply(x) } -> std::copy_constructible; }) || ...);
+
         template <
             typename CheckingTypes,
             typename DctOp,
@@ -17,9 +25,8 @@ namespace handlers
             typename OStreamT = std::ostream
         >
         requires (TinyDIP::is_tuple<CheckingTypes>::value &&
-                  std::derived_from<std::remove_cvref_t<OStreamT>, std::ostream> &&
-                  (requires(const TinyDIP::Image<double>& img) { DctOp::apply(img); } ||
-                   requires(const std::vector<TinyDIP::Image<double>>& vol) { DctOp::apply(vol); }))
+                  is_dct_op_for_tuple_v<DctOp, CheckingTypes> &&
+                  std::derived_from<std::remove_cvref_t<OStreamT>, std::ostream>)
         constexpr void execute_dct_command(
             Workspace& workspace,
             const RangeT& args,
