@@ -47,14 +47,24 @@ requires(std::derived_from<std::remove_cvref_t<OStreamT>, std::ostream>)
     const RangeT& args,
     const std::string_view cmd_name)
 {
-    if (std::ranges::size(args) < 2)
+    auto it = std::ranges::begin(args);
+    const auto end = std::ranges::end(args);
+    if (it == end)
     {
         print_command_usage(os, cmd_name);
         return std::nullopt;
     }
+    const std::string_view raw_first(*it);
+    ++it;
+    if (it == end)
+    {
+        print_command_usage(os, cmd_name);
+        return std::nullopt;
+    }
+    const std::string_view raw_second(*it);
 
-    const std::string_view first_arg = sanitize_string_view(args[0]);
-    const std::string_view second_arg = sanitize_string_view(args[1]);
+    const std::string_view first_arg = sanitize_string_view(raw_first);
+    const std::string_view second_arg = sanitize_string_view(raw_second);
     if (!first_arg.starts_with('$') || !second_arg.starts_with('$'))
     {
         os << "Error: Both arguments must be memory variables starting with '$'.\n";
@@ -73,7 +83,12 @@ requires(std::derived_from<std::remove_cvref_t<OStreamT>, std::ostream>)
 }
 
 template <typename ElementT, typename CallbackFun, typename OStreamT = std::ostream>
-requires(std::derived_from<std::remove_cvref_t<OStreamT>, std::ostream>)
+requires (std::derived_from<std::remove_cvref_t<OStreamT>, std::ostream> &&
+          std::is_object_v<ElementT> &&
+          std::invocable<CallbackFun&, const ElementT&> &&
+          (TinyDIP::is_Image<ElementT>::value ||
+           is_sequence_container_v<ElementT> ||
+           (std::default_initializable<ElementT> && std::movable<ElementT> && (!std::is_const_v<ElementT>))))
 void dispatch_target_value_or_literal(
     const std::string_view target_arg,
     const Workspace& workspace,
