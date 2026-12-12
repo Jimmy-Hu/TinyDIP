@@ -4262,6 +4262,169 @@ namespace TinyDIP
         return pixelwise_transform(std::forward<ExPo>(execution_policy), std::negate<>{}, input1);
     }
 
+    namespace dct_detail
+    {
+        template<complex_or_floating_point OutputT, std::floating_point ScalarT, image_random_access_range RangeT>
+        requires (std::convertible_to<ScalarT, OutputT> &&
+                  std::constructible_from<OutputT, const extract_image_element_t<std::ranges::range_value_t<RangeT>>&>)
+        [[nodiscard]] constexpr OutputT compute_dct3_pixel(
+            const RangeT& input,
+            const std::size_t x,
+            const std::size_t y,
+            const std::size_t plane_index,
+            const OutputT N1,
+            const OutputT N2,
+            const OutputT N3,
+            const std::size_t N3_size,
+            const OutputT alpha1,
+            const OutputT alpha2
+        )
+        {
+            constexpr ScalarT PI = std::numbers::pi_v<ScalarT>;
+            constexpr ScalarT SQRT2 = std::numbers::sqrt2_v<ScalarT>;
+            const OutputT alpha3 = (x == 0) ? (SQRT2 / static_cast<OutputT>(2)) : OutputT{ 1.0 };
+            OutputT sum{};
+            for (std::size_t inner_z = 0; inner_z < N3_size; ++inner_z)
+            {
+                const auto& plane = input[inner_z];
+                const auto l3 = (PI / (static_cast<OutputT>(2) * N3)) *
+                    (static_cast<OutputT>(2) * static_cast<OutputT>(inner_z) + static_cast<OutputT>(1)) *
+                    static_cast<OutputT>(plane_index);
+                const auto cos_l3 = std::cos(l3);
+                for (std::size_t inner_y = 0; inner_y < plane.getHeight(); ++inner_y)
+                {
+                    const auto l2 = (PI / (static_cast<OutputT>(2) * N2)) *
+                        (static_cast<OutputT>(2) * static_cast<OutputT>(inner_y) + static_cast<OutputT>(1)) *
+                        static_cast<OutputT>(y);
+                    const auto cos_l2_l3 = std::cos(l2) * cos_l3;
+                    for (std::size_t inner_x = 0; inner_x < plane.getWidth(); ++inner_x)
+                    {
+                        const auto l1 = (PI / (static_cast<OutputT>(2) * N1)) *
+                            (static_cast<OutputT>(2) * static_cast<OutputT>(inner_x) + static_cast<OutputT>(1)) *
+                            static_cast<OutputT>(x);
+                        sum += static_cast<OutputT>(plane.at(inner_x, inner_y)) * std::cos(l1) * cos_l2_l3;
+                    }
+                }
+            }
+            return static_cast<OutputT>(8) * alpha1 * alpha2 * alpha3 * sum / (N1 * N2 * N3);
+        }
+
+        template<complex_or_floating_point OutputT, std::floating_point ScalarT, image_random_access_range RangeT>
+        requires (std::convertible_to<ScalarT, OutputT> &&
+                  std::constructible_from<OutputT, const extract_image_element_t<std::ranges::range_value_t<RangeT>>&>)
+        [[nodiscard]] constexpr OutputT compute_idct3_pixel(
+            const RangeT& input,
+            const std::size_t x,
+            const std::size_t y,
+            const std::size_t plane_index,
+            const OutputT N1,
+            const OutputT N2,
+            const std::size_t N3
+        )
+        {
+            constexpr ScalarT PI = std::numbers::pi_v<ScalarT>;
+            constexpr ScalarT SQRT2 = std::numbers::sqrt2_v<ScalarT>;
+            const OutputT N3_out = static_cast<OutputT>(N3);
+            OutputT sum{};
+            for (std::size_t inner_z = 0; inner_z < N3; ++inner_z)
+            {
+                const auto& plane = input[inner_z];
+                const OutputT alpha3 = (inner_z == 0) ? (SQRT2 / static_cast<OutputT>(2)) : OutputT{ ScalarT{ 1 } };
+                const auto l3 = (PI / (static_cast<OutputT>(2) * N3_out)) *
+                    (static_cast<OutputT>(2) * static_cast<OutputT>(plane_index) + static_cast<OutputT>(1)) *
+                    static_cast<OutputT>(inner_z);
+                const auto factor_z = alpha3 * std::cos(l3);
+                for (std::size_t inner_y = 0; inner_y < plane.getHeight(); ++inner_y)
+                {
+                    const OutputT alpha2 = (inner_y == 0) ? (SQRT2 / static_cast<OutputT>(2)) : OutputT{ ScalarT{ 1 } };
+                    const auto l2 = (PI / (static_cast<OutputT>(2) * N2)) *
+                        (static_cast<OutputT>(2) * static_cast<OutputT>(y) + static_cast<OutputT>(1)) *
+                        static_cast<OutputT>(inner_y);
+                    const auto factor_yz = alpha2 * std::cos(l2) * factor_z;
+                    for (std::size_t inner_x = 0; inner_x < plane.getWidth(); ++inner_x)
+                    {
+                        const OutputT alpha1 = (inner_x == 0) ? (SQRT2 / static_cast<OutputT>(2)) : OutputT{ ScalarT{ 1 } };
+                        const auto l1 = (PI / (static_cast<OutputT>(2) * N1)) *
+                            (static_cast<OutputT>(2) * static_cast<OutputT>(x) + static_cast<OutputT>(1)) *
+                            static_cast<OutputT>(inner_x);
+                        sum += alpha1 * static_cast<OutputT>(plane.at(inner_x, inner_y)) * std::cos(l1) * factor_yz;
+                    }
+                }
+            }
+            return sum;
+        }
+
+        template<typename OutputT, typename PixelFn>
+        requires (std::semiregular<OutputT> &&
+                  (!std::same_as<OutputT, bool>) &&
+                  std::invocable<const PixelFn&, std::size_t, std::size_t> &&
+                  std::convertible_to<std::invoke_result_t<const PixelFn&, std::size_t, std::size_t>, OutputT>)
+        Image<OutputT> fill_plane_2d_omp(
+            const std::size_t width,
+            const std::size_t height,
+            const PixelFn pixel_fn
+        )
+        {
+            Image<OutputT> output(width, height);
+            #pragma omp parallel for
+            for (std::ptrdiff_t y_idx = 0; y_idx < static_cast<std::ptrdiff_t>(height); ++y_idx)
+            {
+                const auto y = static_cast<std::size_t>(y_idx);
+                for (std::size_t x = 0; x < width; ++x)
+                {
+                    output.at_without_boundary_check(x, y) = pixel_fn(x, y);
+                }
+            }
+            return output;
+        }
+
+        template<class ExecutionPolicy, typename OutputT, typename PixelFn>
+        requires (std::is_execution_policy_v<std::remove_cvref_t<ExecutionPolicy>> &&
+                  std::semiregular<OutputT> &&
+                  (!std::same_as<OutputT, bool>) &&
+                  std::invocable<const PixelFn&, std::size_t, std::size_t> &&
+                  std::convertible_to<std::invoke_result_t<const PixelFn&, std::size_t, std::size_t>, OutputT>)
+        Image<OutputT> fill_plane_2d_policy(
+            ExecutionPolicy&& execution_policy,
+            const std::size_t width,
+            const std::size_t height,
+            const PixelFn pixel_fn
+        )
+        {
+            Image<OutputT> output(width, height);
+            std::vector<std::size_t> y_indices(height);
+            std::iota(std::ranges::begin(y_indices), std::ranges::end(y_indices), std::size_t{ 0 });
+            std::for_each(
+                std::forward<ExecutionPolicy>(execution_policy),
+                std::ranges::cbegin(y_indices),
+                std::ranges::cend(y_indices),
+                [&](const std::size_t y)
+                {
+                    #pragma omp parallel for
+                    for (std::ptrdiff_t x_idx = 0; x_idx < static_cast<std::ptrdiff_t>(width); ++x_idx)
+                    {
+                        const auto x = static_cast<std::size_t>(x_idx);
+                        output.at_without_boundary_check(x, y) = pixel_fn(x, y);
+                    }
+                }
+            );
+            return output;
+        }
+
+        template<std::semiregular OutputT, std::ranges::sized_range RangeT, typename PlaneFn>
+        requires (std::invocable<const PlaneFn&, std::size_t> &&
+                  std::convertible_to<std::invoke_result_t<const PlaneFn&, std::size_t>, Image<OutputT>>)
+        std::vector<Image<OutputT>> transform_all_planes(const RangeT& input, const PlaneFn plane_fn)
+        {
+            std::vector<Image<OutputT>> output(std::ranges::size(input));
+            for (std::size_t i = 0; i < std::ranges::size(input); ++i)
+            {
+                output[i] = plane_fn(i);
+            }
+            return output;
+        }
+    }
+
 	//  dct3_one_plane template function implementation
     template<
         image_random_access_range RangeT,
