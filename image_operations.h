@@ -29,10 +29,14 @@ namespace TinyDIP
         is_Image<std::ranges::range_value_t<RangeT>>::value &&
         complex_or_floating_point<extract_image_element_t<std::ranges::range_value_t<RangeT>>>;
 
+    template <std::destructible ElementT>
+    using image_data_const_iterator_t =
+        std::ranges::iterator_t<decltype(std::declval<const Image<ElementT>&>().getImageData())>;
+
     //  all_of template function implementation
     template<
         std::destructible ElementT,
-        std::indirect_unary_predicate<std::ranges::iterator_t<const std::vector<ElementT>>> UnaryPredicate
+        std::indirect_unary_predicate<image_data_const_iterator_t<ElementT>> UnaryPredicate
     >
     constexpr auto all_of(const Image<ElementT>& input, UnaryPredicate p)
     {
