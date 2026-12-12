@@ -1,5 +1,5 @@
 /* Developed by Jimmy Hu */
-/* Shared Implementation Header for Binary Elementwise Math CLI Plugins (add, subtract) */
+/* Shared Implementation Header for Binary Elementwise Math CLI Plugins (add, subtract, pixelwise_multiplies, modulus, difference) */
 
 #ifndef TINYDIP_PLUGIN_BINARY_MATH_COMMON_H
 #define TINYDIP_PLUGIN_BINARY_MATH_COMMON_H
@@ -10,19 +10,118 @@ namespace handlers
 {
     namespace detail_binary_math
     {
+        template <typename T>
+        constexpr bool has_integral_zero_divisor(const T& val)
+        {
+            using DecayedT = std::remove_cvref_t<T>;
+            if constexpr (std::integral<DecayedT> && !std::same_as<DecayedT, bool>)
+            {
+                return val == DecayedT{ 0 };
+            }
+            else if constexpr (std::same_as<DecayedT, TinyDIP::RGB> || std::same_as<DecayedT, TinyDIP::YCbCr>)
+            {
+                return val.channels[0] == 0 || val.channels[1] == 0 || val.channels[2] == 0;
+            }
+            else if constexpr (TinyDIP::is_MultiChannel<DecayedT>::value)
+            {
+                using ChanT = std::remove_cvref_t<decltype(val.channels[0])>;
+                if constexpr (std::integral<ChanT> && !std::same_as<ChanT, bool>)
+                {
+                    return std::ranges::any_of(
+                        val.channels,
+                        [](const ChanT c) { return c == ChanT{ 0 }; }
+                    );
+                }
+                else
+                {
+                    return false;
+                }
+            }
+            else if constexpr (TinyDIP::is_Image<DecayedT>::value)
+            {
+                using ElemT = TinyDIP::extract_image_element_t<DecayedT>;
+                if constexpr (
+                    (std::integral<ElemT> && !std::same_as<ElemT, bool>) ||
+                    std::same_as<ElemT, TinyDIP::RGB> ||
+                    std::same_as<ElemT, TinyDIP::YCbCr> ||
+                    (TinyDIP::is_MultiChannel<ElemT>::value &&
+                     std::integral<TinyDIP::get_deep_scalar_t<ElemT>> &&
+                     !TinyDIP::is_bool_data_v<ElemT>)
+                )
+                {
+                    return std::ranges::any_of(
+                        val.getImageData(),
+                        [](const ElemT& px) { return has_integral_zero_divisor(px); }
+                    );
+                }
+                else
+                {
+                    return false;
+                }
+            }
+            else if constexpr (std::ranges::input_range<DecayedT>)
+            {
+                using ElemT = std::remove_cvref_t<std::ranges::range_value_t<DecayedT>>;
+                if constexpr (
+                    std::integral<TinyDIP::get_deep_scalar_t<ElemT>> ||
+                    std::same_as<TinyDIP::get_deep_scalar_t<ElemT>, TinyDIP::RGB> ||
+                    std::same_as<TinyDIP::get_deep_scalar_t<ElemT>, TinyDIP::YCbCr>
+                )
+                {
+                    return std::ranges::any_of(
+                        val,
+                        [](const auto& elem) { return has_integral_zero_divisor(elem); }
+                    );
+                }
+                else
+                {
+                    return false;
+                }
+            }
+            else
+            {
+                return false;
+            }
+        }
+        template <typename MathOp, typename T>
+        consteval bool check_binary_math_op_for_type()
+        {
+            if constexpr (TinyDIP::is_bool_data_v<T>)
+            {
+                return false;
+            }
+            else
+            {
+                return requires(const T& x)
+                {
+                    { MathOp::apply_default(x, x) } -> std::copy_constructible;
+                };
+            }
+        }
+
+        template <typename MathOp, typename TupleT>
+        inline constexpr bool is_binary_math_op_for_tuple_v = false;
+
+        template <typename MathOp, typename... Ts>
+        inline constexpr bool is_binary_math_op_for_tuple_v<MathOp, std::tuple<Ts...>> =
+            (sizeof...(Ts) > 0) &&
+            (check_binary_math_op_for_type<MathOp, Ts>() || ...);
+
         template <
             typename MathOp,
+            typename CheckingTypes = master_data_types,
+            typename OutputCheckingTypes = CheckingTypes,
             string_token_range RangeT = std::span<const std::string_view>,
             typename ImageLoaderFun = MetaImageIO::Loader,
             typename ImageSaverFun = MetaImageIO::Saver,
             typename OStreamT = std::ostream
         >
-        requires(std::invocable<ImageLoaderFun, const std::string_view, Workspace&> &&
-                 std::invocable<ImageSaverFun, const std::string_view, Workspace&, TinyDIP::Image<TinyDIP::RGB>&&> &&
-                 std::invocable<ImageSaverFun, const std::string_view, Workspace&, TinyDIP::Image<double>&&> &&
-                 std::invocable<ImageSaverFun, const std::string_view, Workspace&, TinyDIP::Image<TinyDIP::HSV>&&> &&
-                 std::derived_from<std::remove_cvref_t<OStreamT>, std::ostream> &&
-                 requires(const TinyDIP::Image<double>& img) { MathOp::apply_default(img, img); })
+        requires(TinyDIP::is_tuple<CheckingTypes>::value &&
+                 TinyDIP::is_tuple<OutputCheckingTypes>::value &&
+                 is_binary_math_op_for_tuple_v<MathOp, CheckingTypes> &&
+                 is_loader_for_std_tuple<CheckingTypes, ImageLoaderFun>::value &&
+                 is_saver_for_std_tuple<OutputCheckingTypes, ImageSaverFun>::value &&
+                 std::derived_from<std::remove_cvref_t<OStreamT>, std::ostream>)
         constexpr void execute_binary_math_command(
             Workspace& workspace,
             const RangeT& args,
@@ -111,7 +210,7 @@ namespace handlers
                             std::any result = dispatch_policy_string(policy_str, exec_policy, exec_default, os);
                             if (result.has_value())
                             {
-                                save_or_report_data_any<master_data_types>(result, output_arg, workspace, os, image_saver_fun);
+                                save_or_report_data_any<OutputCheckingTypes>(result, output_arg, workspace, os, image_saver_fun);
                             }
                         }
                     }
@@ -124,7 +223,11 @@ namespace handlers
                 using Decayed1T = std::remove_cvref_t<Data1T>;
                 bool success2 = false;
 
-                if constexpr (TinyDIP::is_Image<Decayed1T>::value)
+                if constexpr (!is_loader_for_std_tuple<master_data_types, ImageLoaderFun>::value)
+                {
+                    success2 = dispatch_data_operation<CheckingTypes>(input2_arg, workspace, image_loader_fun, process_input2);
+                }
+                else if constexpr (TinyDIP::is_Image<Decayed1T>::value)
                 {
                     success2 = dispatch_data_operation<master_image_types>(input2_arg, workspace, image_loader_fun, process_input2);
                 }
@@ -155,7 +258,7 @@ namespace handlers
                 }
             };
 
-            if (!dispatch_data_operation<master_data_types>(input1_arg, workspace, image_loader_fun, process_input1))
+            if (!dispatch_data_operation<CheckingTypes>(input1_arg, workspace, image_loader_fun, process_input1))
             {
                 os << "Error: Memory variable not found or unsupported type for input1: " << input1_arg << "\n";
             }
