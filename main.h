@@ -2342,6 +2342,12 @@ constexpr auto make_meta_scalar_handler(std::string_view command_name_or_usage, 
     };
 }
 
+template <typename TupleT, typename SaverFun>
+struct is_saver_for_std_tuple : std::false_type {};
+
+template <typename... OutTs, typename SaverFun>
+struct is_saver_for_std_tuple<std::tuple<OutTs...>, SaverFun>
+    : std::bool_constant<(std::invocable<SaverFun&, const std::string_view, Workspace&, OutTs&&> && ...)> {};
 
 template <
     typename OutputCheckingTypes,
