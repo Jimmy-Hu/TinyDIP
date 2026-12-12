@@ -4414,56 +4414,89 @@ namespace TinyDIP
     Image<OutputT> idct3_one_plane(const RangeT& input, const std::size_t plane_index)
     {
         using ScalarT = get_scalar_type_t<OutputT>;
-        constexpr ScalarT PI = std::numbers::pi_v<ScalarT>;
-        constexpr ScalarT SQRT2 = std::numbers::sqrt2_v<ScalarT>;
-
-        auto N1 = static_cast<OutputT>(input[0].getWidth());
-        auto N2 = static_cast<OutputT>(input[0].getHeight());
-        auto N3 = std::ranges::size(input);
-        auto output = Image<OutputT>(input[plane_index].getWidth(), input[plane_index].getHeight());
-        auto height = output.getHeight();
-        auto width = output.getWidth();
-        #pragma omp parallel for collapse(2)
-        for (std::size_t y = 0; y < height; ++y)
-        {
-            for (std::size_t x = 0; x < width; ++x)
+        const auto N1 = static_cast<OutputT>(input[0].getWidth());
+        const auto N2 = static_cast<OutputT>(input[0].getHeight());
+        const auto N3 = std::ranges::size(input);
+        return dct_detail::fill_plane_2d_omp<OutputT>(
+            input[plane_index].getWidth(),
+            input[plane_index].getHeight(),
+            [&](const std::size_t x, const std::size_t y)
             {
-                OutputT sum{};
-                for (std::size_t inner_z = 0; inner_z < N3; ++inner_z)
-                {
-                    auto plane = input[inner_z];
-                    for (std::size_t inner_y = 0; inner_y < plane.getHeight(); ++inner_y)
-                    {
-                        for (std::size_t inner_x = 0; inner_x < plane.getWidth(); ++inner_x)
-                        {
-                            auto l1 = (PI / (static_cast<OutputT>(2) * N1) * (static_cast<OutputT>(2) * static_cast<OutputT>(x) + static_cast<OutputT>(1)) * static_cast<OutputT>(inner_x));
-                            auto l2 = (PI / (static_cast<OutputT>(2) * N2) * (static_cast<OutputT>(2) * static_cast<OutputT>(y) + static_cast<OutputT>(1)) * static_cast<OutputT>(inner_y));
-                            auto l3 = (PI / (static_cast<OutputT>(2) * static_cast<OutputT>(N3)) * (static_cast<OutputT>(2) * static_cast<OutputT>(plane_index) + static_cast<OutputT>(1)) * static_cast<OutputT>(inner_z));
-                            OutputT alpha1 = (inner_x == 0) ? (SQRT2 / static_cast<OutputT>(2)) : (OutputT{1.0});
-                            OutputT alpha2 = (inner_y == 0) ? (SQRT2 / static_cast<OutputT>(2)) : (OutputT{1.0});
-                            OutputT alpha3 = (inner_z == 0) ? (SQRT2 / static_cast<OutputT>(2)) : (OutputT{1.0});
-                            sum += alpha1 * alpha2 * alpha3 * static_cast<OutputT>(plane.at(inner_x, inner_y)) *
-                                std::cos(l1) * std::cos(l2) * std::cos(l3);
-                        }
-                    }
-                }
-                output.at(x, y) = sum;
+                return dct_detail::compute_idct3_pixel<OutputT, ScalarT>(
+                    input, x, y, plane_index, N1, N2, N3
+                );
             }
-        }
-        return output;
+        );
+    }
+
+    //  idct3_one_plane template function implementation (with ExecutionPolicy)
+    template<
+        class ExecutionPolicy,
+        image_random_access_range RangeT,
+        complex_or_floating_point ElementT = extract_image_element_t<std::ranges::range_value_t<RangeT>>,
+        complex_or_floating_point OutputT = ElementT
+    >
+    requires (std::is_execution_policy_v<std::remove_cvref_t<ExecutionPolicy>> &&
+              std::convertible_to<get_scalar_type_t<OutputT>, OutputT> &&
+              std::constructible_from<OutputT, const extract_image_element_t<std::ranges::range_value_t<RangeT>>&>)
+    Image<OutputT> idct3_one_plane(
+        ExecutionPolicy&& execution_policy,
+        const RangeT& input,
+        const std::size_t plane_index)
+    {
+        using ScalarT = get_scalar_type_t<OutputT>;
+        const auto N1 = static_cast<OutputT>(input[0].getWidth());
+        const auto N2 = static_cast<OutputT>(input[0].getHeight());
+        const auto N3 = std::ranges::size(input);
+        return dct_detail::fill_plane_2d_policy<ExecutionPolicy, OutputT>(
+            std::forward<ExecutionPolicy>(execution_policy),
+            input[plane_index].getWidth(),
+            input[plane_index].getHeight(),
+            [&](const std::size_t x, const std::size_t y)
+            {
+                return dct_detail::compute_idct3_pixel<OutputT, ScalarT>(
+                    input, x, y, plane_index, N1, N2, N3
+                );
+            }
+        );
     }
 
     //  idct3 template function implementation
-    template<complex_or_floating_point ElementT = double, complex_or_floating_point OutputT = ElementT>
-    std::vector<Image<OutputT>> idct3(const std::vector<Image<ElementT>>& input)
+    template<
+        image_random_access_range RangeT,
+        complex_or_floating_point ElementT = extract_image_element_t<std::ranges::range_value_t<RangeT>>,
+        complex_or_floating_point OutputT = ElementT
+    >
+    requires (std::convertible_to<get_scalar_type_t<OutputT>, OutputT> &&
+              std::constructible_from<OutputT, const extract_image_element_t<std::ranges::range_value_t<RangeT>>&>)
+    std::vector<Image<OutputT>> idct3(const RangeT& input)
     {
-        std::vector<Image<OutputT>> output;
-        output.resize(input.size());
-        for (std::size_t i = 0; i < input.size(); ++i)
-        {
-            output[i] = idct3_one_plane<ElementT, OutputT>(input, i);
-        }
-        return output;
+        return dct_detail::transform_all_planes<OutputT>(
+            input,
+            [&](const std::size_t i) { return idct3_one_plane<RangeT, ElementT, OutputT>(input, i); }
+        );
+    }
+
+    //  idct3 template function implementation
+    template<
+        class ExecutionPolicy,
+        image_random_access_range RangeT,
+        complex_or_floating_point ElementT = extract_image_element_t<std::ranges::range_value_t<RangeT>>,
+        complex_or_floating_point OutputT = ElementT
+    >
+    requires (std::is_execution_policy_v<std::remove_cvref_t<ExecutionPolicy>> &&
+              std::convertible_to<get_scalar_type_t<OutputT>, OutputT> &&
+              std::constructible_from<OutputT, const extract_image_element_t<std::ranges::range_value_t<RangeT>>&>)
+    std::vector<Image<OutputT>> idct3(ExecutionPolicy&& execution_policy, const RangeT& input)
+    {
+        return dct_detail::transform_all_planes<OutputT>(
+            input,
+            [&](const std::size_t i)
+            {
+                return idct3_one_plane<const std::remove_cvref_t<ExecutionPolicy>&, RangeT, ElementT, OutputT>(
+                    execution_policy, input, i);
+            }
+        );
     }
 
     //  dct2 template function implementation
