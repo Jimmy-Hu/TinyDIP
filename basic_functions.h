@@ -2313,14 +2313,32 @@ namespace TinyDIP
     template<typename ElemT, std::size_t N>
     struct multichannel_channel_count<MultiChannel<ElemT, N>> : std::integral_constant<std::size_t, N> {};
 
-    //  apply_multichannel Template Function Implementation
-    template<std::size_t channel_count = 3, class T, class Lambda, typename... Args>
-    requires((std::same_as<T, RGB>) || (std::same_as<T, RGB_DOUBLE>) || (std::same_as<T, HSV>))
-    [[nodiscard]] constexpr static auto apply_multichannel(const T& input, Lambda f, Args... args)
+    //  apply_multichannel Template Function Implementation (Unified across MultiChannel, RGB, RGB_DOUBLE, HSV)
+    template<class T, class Lambda, typename... Args>
+    requires (
+        Multichannel<T> &&
+        (multichannel_channel_count<std::remove_cvref_t<T>>::value > 0) &&
+        std::invocable<Lambda&, decltype((std::declval<const T&>().channels[0])), const Args&...> &&
+        std::default_initializable<std::invoke_result_t<Lambda&, decltype((std::declval<const T&>().channels[0])), const Args&...>>
+    )
+    [[nodiscard]] constexpr static auto apply_multichannel(const T& input, Lambda f, const Args&... args)
     {
-        MultiChannel<decltype(std::invoke(f, input.channels[0], args...)), channel_count> output;
-        std::transform(std::ranges::cbegin(input.channels), std::ranges::cend(input.channels), std::ranges::begin(output.channels),
-            [&](auto&& input) { return std::invoke(f, input, args...); });
+        constexpr std::size_t channel_count = multichannel_channel_count<std::remove_cvref_t<T>>::value;
+        MultiChannel<decltype(std::invoke(f, input.channels[0], args...)), channel_count> output{};
+        if (std::is_constant_evaluated())
+        {
+            for (std::size_t i = 0; i < channel_count; ++i)
+            {
+                output.channels[i] = std::invoke(f, input.channels[i], args...);
+            }
+            return output;
+        }
+        std::transform(
+            std::ranges::cbegin(input.channels),
+            std::ranges::cend(input.channels),
+            std::ranges::begin(output.channels),
+            [&](const auto& ch) { return std::invoke(f, ch, args...); }
+        );
         return output;
     }
 
