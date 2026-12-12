@@ -16,48 +16,46 @@ namespace handlers
     namespace detail_sift
     {
         template <typename RawScalarT>
-        concept is_already_double_sift_scalar =
+        inline constexpr bool is_already_double_sift_scalar_v =
             std::same_as<RawScalarT, double> ||
             std::same_as<RawScalarT, TinyDIP::RGB_DOUBLE> ||
             std::same_as<RawScalarT, TinyDIP::HSV>;
 
-        template <typename ImgT>
-        concept im2double_convertible_image = requires(ImgT&& img)
+        template <typename Callback, typename ImgT>
+        consteval bool check_sift_callback_for_image()
         {
-            TinyDIP::im2double(std::move(img));
-        };
-
-        template <typename Callback, typename ImgT>
-        concept invocable_after_im2double =
-            im2double_convertible_image<ImgT> &&
-            std::invocable<Callback&, decltype(TinyDIP::im2double(std::declval<ImgT>()))>;
-
-        template <typename Callback, typename ImgT>
-        concept sift_callback_compatible_for_image =
-            TinyDIP::is_bool_data_v<ImgT> ||
-            TinyDIP::is_complex_data_v<ImgT> ||
-            (is_already_double_sift_scalar<TinyDIP::get_deep_scalar_t<ImgT>> &&
-             std::invocable<Callback&, ImgT>) ||
-            (!is_already_double_sift_scalar<TinyDIP::get_deep_scalar_t<ImgT>> &&
-             (!im2double_convertible_image<ImgT> || invocable_after_im2double<Callback, ImgT>));
+            if constexpr (TinyDIP::is_bool_data_v<ImgT> || TinyDIP::is_complex_data_v<ImgT>)
+            {
+                return true;
+            }
+            else if constexpr (is_already_double_sift_scalar_v<TinyDIP::get_deep_scalar_t<ImgT>>)
+            {
+                return std::invocable<Callback&, ImgT>;
+            }
+            else if constexpr (requires(ImgT&& img) { TinyDIP::im2double(std::move(img)); })
+            {
+                return std::invocable<Callback&, decltype(TinyDIP::im2double(std::declval<ImgT>()))>;
+            }
+            else
+            {
+                return true;
+            }
+        }
 
         template <typename Callback, typename TupleT>
         struct is_double_elevated_sift_callback_for_tuple : std::false_type {};
 
         template <typename Callback, typename... ImgTs>
         struct is_double_elevated_sift_callback_for_tuple<Callback, std::tuple<ImgTs...>>
-            : std::bool_constant<(sift_callback_compatible_for_image<Callback, ImgTs> && ...)> {};
-
-        template <typename Callback, typename TupleT = master_image_types>
-        concept double_elevated_sift_callback =
-            is_double_elevated_sift_callback_for_tuple<Callback, TupleT>::value;
+            : std::bool_constant<(check_sift_callback_for_image<Callback, ImgTs>() && ...)> {};
 
         template <
-            double_elevated_sift_callback DoubleImageCallback,
+            typename DoubleImageCallback,
             typename ImageLoaderFun = MetaImageIO::Loader,
             typename OStreamT = std::ostream
         >
-        requires(std::invocable<ImageLoaderFun, const std::string_view, Workspace&> &&
+        requires(is_double_elevated_sift_callback_for_tuple<DoubleImageCallback, master_image_types>::value &&
+                 std::invocable<ImageLoaderFun, const std::string_view, Workspace&> &&
                  std::derived_from<std::remove_cvref_t<OStreamT>, std::ostream>)
         constexpr void dispatch_double_elevated_sift_image(
             const std::string_view input_arg,
@@ -80,7 +78,7 @@ namespace handlers
                 {
                     using RawScalarT = TinyDIP::get_deep_scalar_t<DecayedImageType>;
 
-                    if constexpr (is_already_double_sift_scalar<RawScalarT>)
+                    if constexpr (is_already_double_sift_scalar_v<RawScalarT>)
                     {
                         std::invoke(callback, std::forward<ImageType>(input_img));
                     }
