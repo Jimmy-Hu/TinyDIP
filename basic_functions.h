@@ -2307,26 +2307,11 @@ namespace TinyDIP
         { a.channels }; // or whatever is best to check for multiple channels
     };
 
-    //  apply_multichannel Template Function Implementation
-    template<std::size_t channel_count = 3, class ElementT, class Lambda, typename... Args>
-    [[nodiscard]] constexpr static auto apply_multichannel(const MultiChannel<ElementT, channel_count>& input, Lambda f, Args... args)
-    {
-        MultiChannel<decltype(std::invoke(f, input.channels[0], args...)), channel_count> output;
-        std::transform(std::ranges::cbegin(input.channels), std::ranges::cend(input.channels), std::ranges::begin(output.channels),
-            [&](auto&& input) { return std::invoke(f, input, args...); });
-        return output;
-    }
-
-    //  apply_multichannel Template Function Implementation (the version with execution policy)
-    template<std::size_t channel_count = 3, class ExecutionPolicy, class ElementT, class Lambda, typename... Args>
-    requires (std::is_execution_policy_v<std::remove_cvref_t<ExecutionPolicy>>)
-    [[nodiscard]] constexpr static auto apply_multichannel(ExecutionPolicy&& execution_policy, const MultiChannel<ElementT, channel_count>& input, Lambda f, Args... args)
-    {
-        MultiChannel<decltype(std::invoke(f, input.channels[0], args...)), channel_count> output;
-        std::transform(std::forward<ExecutionPolicy>(execution_policy), std::ranges::cbegin(input.channels), std::ranges::cend(input.channels), std::ranges::begin(output.channels),
-            [&](auto&& input) { return std::invoke(f, input, args...); });
-        return output;
-    }
+    template<typename T> struct multichannel_channel_count : std::integral_constant<std::size_t, 0> {};
+    template<typename T> requires (std::is_bounded_array_v<decltype(T::channels)>)
+    struct multichannel_channel_count<T> : std::integral_constant<std::size_t, std::extent_v<decltype(T::channels)>> {};
+    template<typename ElemT, std::size_t N>
+    struct multichannel_channel_count<MultiChannel<ElemT, N>> : std::integral_constant<std::size_t, N> {};
 
     //  apply_multichannel Template Function Implementation
     template<std::size_t channel_count = 3, class T, class Lambda, typename... Args>
