@@ -38,6 +38,7 @@ namespace TinyDIP
 
     //  all_positive template function implementation
     template<typename ElementT>
+    requires ((!std::is_pointer_v<ElementT>) && std::predicate<std::greater<>, const ElementT&, int>)
     constexpr auto all_positive(const Image<ElementT>& input)
     {
         return all_of(input, [](const auto& element) { return element > 0; });
