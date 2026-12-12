@@ -4406,9 +4406,11 @@ namespace TinyDIP
     //  idct3_one_plane template function implementation
     template<
         image_random_access_range RangeT,
-        typename ElementT = extract_image_element_t<std::ranges::range_value_t<RangeT>>,
+        complex_or_floating_point ElementT = extract_image_element_t<std::ranges::range_value_t<RangeT>>,
         complex_or_floating_point OutputT = ElementT
     >
+    requires (std::convertible_to<get_scalar_type_t<OutputT>, OutputT> &&
+              std::constructible_from<OutputT, const extract_image_element_t<std::ranges::range_value_t<RangeT>>&>)
     Image<OutputT> idct3_one_plane(const RangeT& input, const std::size_t plane_index)
     {
         using ScalarT = get_scalar_type_t<OutputT>;
