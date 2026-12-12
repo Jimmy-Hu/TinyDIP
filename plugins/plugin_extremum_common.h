@@ -20,7 +20,11 @@ namespace handlers
             string_token_range RangeT = std::span<const std::string_view>,
             typename OStreamT = std::ostream
         >
-        requires(std::derived_from<std::remove_cvref_t<OStreamT>, std::ostream>)
+        requires (std::derived_from<std::remove_cvref_t<OStreamT>, std::ostream> &&
+                  requires(const TinyDIP::Image<double>& img, const std::vector<double>& vec) {
+                      ExtremumOp::apply_image(img);
+                      ExtremumOp::apply_range(vec);
+                  })
         constexpr void execute_extremum_command(
             Workspace& workspace,
             const RangeT& args,
