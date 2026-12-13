@@ -112,6 +112,17 @@ namespace TinyDIP
         { os << val } -> std::convertible_to<std::ostream&>;
     };
 
+    template<typename ElementT, typename OStreamT = std::ostream>
+    concept is_printable_image_element =
+        std::derived_from<std::remove_cvref_t<OStreamT>, std::ostream> &&
+        (
+            (is_MultiChannel<ElementT>::value &&
+             requires(OStreamT& os, const ElementT& v) { os << +v.channels[0]; }) ||
+            ((!is_MultiChannel<ElementT>::value) && (!std::is_fundamental_v<ElementT>) &&
+             is_streamable<ElementT, OStreamT>) ||
+            requires(OStreamT& os, const ElementT& v) { os << +v; }
+        );
+
 
     template <typename ElementT>
     class Image
