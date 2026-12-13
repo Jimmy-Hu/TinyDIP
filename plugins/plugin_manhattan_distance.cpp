@@ -27,10 +27,6 @@ namespace handlers
 
                     if constexpr (std::is_arithmetic_v<ElemT>)
                     {
-                        auto exec_default = [&]() -> std::any
-                        {
-                            return static_cast<double>(TinyDIP::manhattan_distance(a, b));
-                        };
                         auto exec_policy = [&]<typename ExecPolicy>(ExecPolicy&& exec_policy) -> std::any
                             requires std::is_execution_policy_v<std::remove_cvref_t<ExecPolicy>>
                         {
@@ -44,6 +40,17 @@ namespace handlers
                                     return std::abs(static_cast<double>(e1) - static_cast<double>(e2));
                                 }
                             );
+                        };
+                        auto exec_default = [&]() -> std::any
+                        {
+                            if constexpr (requires { TinyDIP::manhattan_distance(a, b); })
+                            {
+                                return static_cast<double>(TinyDIP::manhattan_distance(a, b));
+                            }
+                            else
+                            {
+                                return exec_policy(std::execution::seq);
+                            }
                         };
                         return dispatch_policy_string(policy_str, exec_policy, exec_default, os);
                     }
