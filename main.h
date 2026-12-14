@@ -1540,6 +1540,21 @@ constexpr bool dispatch_data_operation(
     }
 }
 
+template <typename OStreamT = std::ostream>
+requires(std::derived_from<std::remove_cvref_t<OStreamT>, std::ostream>)
+[[nodiscard]] constexpr std::optional<std::string_view> require_workspace_var_name(
+    OStreamT& os,
+    const std::string_view raw_arg,
+    const std::string_view error_msg = "Error: Output must be a memory variable starting with '$'.\n")
+{
+    const std::string_view clean_arg = sanitize_string_view(raw_arg);
+    if (!clean_arg.starts_with('$') || clean_arg.size() <= 1)
+    {
+        os << error_msg;
+        return std::nullopt;
+    }
+    return clean_arg.substr(1);
+}
 
 template <std::semiregular TargetT, typename ConvertibleTypes = core_numeric_types>
 requires TinyDIP::is_tuple<ConvertibleTypes>::value
