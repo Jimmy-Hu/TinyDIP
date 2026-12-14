@@ -2349,12 +2349,13 @@ struct MetaScalarHandler
             return;
         }
 
-        const std::string_view input_arg = filtered_args[0];
+        auto arg_it = std::ranges::begin(filtered_args);
+        const std::string_view input_arg(*arg_it);
         std::string_view output_arg = "";
-        
-        if (std::ranges::size(filtered_args) > 1)
+        ++arg_it;
+        if (arg_it != std::ranges::end(filtered_args))
         {
-            output_arg = filtered_args[1];
+            output_arg = std::string_view(*arg_it);
         }
 
         std::optional<std::any> final_result_opt;
