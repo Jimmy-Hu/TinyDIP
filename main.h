@@ -1336,14 +1336,7 @@ struct Workspace
                     if (value.type() == typeid(T))
                     {
                         print_prefix.template operator()<T>();
-                        if constexpr (sizeof(T) == 1 && std::is_integral_v<T>) // Safely print 8-bit integer types as numbers, not unprintable chars
-                        {
-                            os << ", scalar value = " << +std::any_cast<T>(value);
-                        }
-                        else
-                        {
-                            os << ", scalar value = " << std::any_cast<T>(value);
-                        }
+                        os << ", scalar value = " << promote_byte_for_print(std::any_cast<T>(value));
                         return true;
                     }
                     return false;
