@@ -1993,6 +1993,51 @@ constexpr std::any dispatch_policy_string(
     }
 }
 
+//  dispatch_callable_with_policy template function implementation
+//  Invokes `callable(exec_policy, args...)` when supported, falling back cleanly to `callable(args...)`
+template <typename OStreamT = std::ostream, typename Callable, typename... CallArgs>
+requires (std::derived_from<std::remove_cvref_t<OStreamT>, std::ostream> &&
+          (!std::invocable<Callable&, CallArgs&...> ||
+           std::constructible_from<std::any, std::invoke_result_t<Callable&, CallArgs&...>>))
+constexpr std::any dispatch_callable_with_policy(
+    const std::string_view policy_str,
+    OStreamT& os,
+    const std::string_view unsupported_error_msg,
+    Callable&& callable,
+    CallArgs&&... call_args)
+{
+    auto exec_default = [&]() -> std::any
+    {
+        if constexpr (std::invocable<Callable&, CallArgs&...>)
+        {
+            return std::invoke(callable, call_args...);
+        }
+        else
+        {
+            throw std::invalid_argument(std::string(unsupported_error_msg));
+            return std::any{};
+        }
+    };
+
+    auto exec_policy = [&]<typename ExecPolicy>(ExecPolicy&& exec_policy) -> std::any
+        requires std::is_execution_policy_v<std::remove_cvref_t<ExecPolicy>>
+    {
+        if constexpr (std::invocable<Callable&, ExecPolicy, CallArgs&...>)
+        {
+            return std::invoke(callable, std::forward<ExecPolicy>(exec_policy), call_args...);
+        }
+        else
+        {
+            if (!std::ranges::empty(policy_str))
+            {
+                os << "Warning: Execution policy requested but not supported for this image type/operation. Falling back to default.\n";
+            }
+            return exec_default();
+        }
+    };
+
+    return dispatch_policy_string(policy_str, exec_policy, exec_default, os);
+}
 
 //  execute_unary_data_op_with / execute_unary_data_op template function implementations
 //  Shared unary dispatcher across Image, Histogram, nested input_range (via recursive_transform), and scalar types.
