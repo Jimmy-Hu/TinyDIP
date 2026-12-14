@@ -1478,9 +1478,9 @@ template <
     typename ProcessorFun,
     typename ImageLoaderFun
 >
-requires (std::same_as<std::remove_cvref_t<WorkspaceT>, Workspace> &&
-          std::invocable<ImageLoaderFun, const std::string_view, WorkspaceT&> &&
-          std::invocable<ProcessorFun, std::invoke_result_t<ImageLoaderFun, const std::string_view, WorkspaceT&>>)
+requires (TinyDIP::is_tuple<CheckingTypes>::value &&
+          std::same_as<std::remove_cvref_t<WorkspaceT>, Workspace> &&
+          is_loader_and_processor_for_std_tuple<CheckingTypes, ImageLoaderFun, WorkspaceT, ProcessorFun>::value)
 constexpr bool dispatch_data_operation(
     const std::string_view input_arg,
     WorkspaceT& workspace,
