@@ -2516,7 +2516,12 @@ template <
     typename SetupFun,
     typename ArgsContainer = std::vector<std::string_view>
 >
-requires(std::invocable<SetupFun, ArgsContainer, const std::string_view, std::ostream&>)
+requires (TinyDIP::is_tuple<CheckingTypes>::value &&
+          TinyDIP::is_tuple<OutputCheckingTypes>::value &&
+          string_token_range<ArgsContainer> &&
+          std::ranges::sized_range<ArgsContainer> &&
+          std::default_initializable<ArgsContainer> &&
+          std::invocable<std::remove_cvref_t<SetupFun>, const ArgsContainer&, const std::string_view, std::ostream&>)
 constexpr auto make_meta_transform_handler(std::string_view command_name_or_usage, SetupFun&& setup)
 {
     return MetaTransformHandler<MinArgs, std::remove_cvref_t<SetupFun>, ArgsContainer, CheckingTypes, OutputCheckingTypes>{
