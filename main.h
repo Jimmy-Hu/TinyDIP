@@ -850,6 +850,7 @@ template <typename TupleT>
 using make_type_identity_variant_t = typename make_type_identity_variant<TupleT>::type;
 
 template <typename T>
+requires (std::is_object_v<T> && (TinyDIP::is_streamable<T> || TinyDIP::detail::is_formattable_compat<T>))
 [[nodiscard]] constexpr decltype(auto) promote_byte_for_print(const T& val) noexcept
 {
     if constexpr (sizeof(T) == 1 && std::is_integral_v<T>)
