@@ -2445,7 +2445,12 @@ template <
     typename CheckingTypes = master_image_types,
     typename OutputCheckingTypes = CheckingTypes
 >
-requires(std::invocable<SetupFun, const ArgsContainer&, const std::string_view, std::ostream&>)
+requires (TinyDIP::is_tuple<CheckingTypes>::value &&
+          TinyDIP::is_tuple<OutputCheckingTypes>::value &&
+          string_token_range<ArgsContainer> &&
+          std::ranges::sized_range<ArgsContainer> &&
+          std::default_initializable<ArgsContainer> &&
+          std::invocable<SetupFun, const ArgsContainer&, const std::string_view, std::ostream&>)
 struct MetaTransformHandler
 {
     std::string_view command_name_or_usage_;
@@ -2457,10 +2462,8 @@ struct MetaTransformHandler
         typename ImageSaverFun = MetaImageIO::Saver,
         typename OStreamT = std::ostream
     >
-    requires(std::invocable<ImageLoaderFun, const std::string_view, Workspace&> &&
-             std::invocable<ImageSaverFun, const std::string_view, Workspace&, TinyDIP::Image<TinyDIP::RGB>&&> &&
-             std::invocable<ImageSaverFun, const std::string_view, Workspace&, TinyDIP::Image<double>&&> &&
-             std::invocable<ImageSaverFun, const std::string_view, Workspace&, TinyDIP::Image<TinyDIP::HSV>&&> &&
+    requires(is_loader_for_std_tuple<CheckingTypes, ImageLoaderFun>::value &&
+             is_saver_for_std_tuple<OutputCheckingTypes, ImageSaverFun>::value &&
              std::derived_from<std::remove_cvref_t<OStreamT>, std::ostream> &&
              std::invocable<SetupFun, const ArgsContainer&, const std::string_view, OStreamT&>)
     constexpr void operator()(Workspace& workspace, const RangeT& args, OStreamT& os = std::cout, ImageLoaderFun&& image_loader_fun = ImageLoaderFun{}, ImageSaverFun&& image_saver_fun = ImageSaverFun{}) const
