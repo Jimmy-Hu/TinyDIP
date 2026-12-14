@@ -2555,7 +2555,10 @@ template <
     string_token_range RangeT = std::span<const std::string_view>,
     typename OStreamT = std::ostream
 >
-requires(std::derived_from<std::remove_cvref_t<OStreamT>, std::ostream>)
+requires (std::default_initializable<Op> &&
+          TinyDIP::is_tuple<CheckingTypes>::value &&
+          TinyDIP::is_tuple<OutputCheckingTypes>::value &&
+          std::derived_from<std::remove_cvref_t<OStreamT>, std::ostream>)
 constexpr void execute_unary_transform_command(
     Workspace& workspace,
     const RangeT& args,
@@ -2573,7 +2576,7 @@ constexpr void execute_unary_transform_command(
             StreamT& os_inner)
         requires(std::derived_from<std::remove_cvref_t<StreamT>, std::ostream>)
         {
-            os_inner << action_prefix << filtered_args[0] << action_suffix;
+            os_inner << action_prefix << std::string_view(*std::ranges::begin(filtered_args)) << action_suffix;
             if (!std::ranges::empty(policy_str))
             {
                 os_inner << " (Policy: " << policy_str << ")";
