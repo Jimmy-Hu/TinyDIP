@@ -2409,6 +2409,11 @@ struct MetaScalarHandler
 
 //  make_meta_scalar_handler template function implementation
 template <std::size_t MinArgs, typename CheckingTypes = master_data_types, typename SetupFun, typename ArgsContainer = std::vector<std::string_view>>
+requires (TinyDIP::is_tuple<CheckingTypes>::value &&
+          string_token_range<ArgsContainer> &&
+          std::ranges::sized_range<ArgsContainer> &&
+          std::default_initializable<ArgsContainer> &&
+          std::invocable<std::remove_cvref_t<SetupFun>, const ArgsContainer&, const std::string_view, std::ostream&>)
 constexpr auto make_meta_scalar_handler(std::string_view command_name_or_usage, std::string_view op_name, std::string_view capitalized_op_name, SetupFun&& setup)
 {
     return MetaScalarHandler<MinArgs, std::remove_cvref_t<SetupFun>, ArgsContainer, CheckingTypes>{
