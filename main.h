@@ -1471,6 +1471,24 @@ public:
     };
 };
 
+template <typename TupleT, typename LoaderFun, typename WorkspaceT = const Workspace>
+struct is_loader_for_std_tuple : std::false_type {};
+
+template <typename... Ts, typename LoaderFun, typename WorkspaceT>
+struct is_loader_for_std_tuple<std::tuple<Ts...>, LoaderFun, WorkspaceT>
+    : std::bool_constant<((requires(LoaderFun& loader, const std::string_view arg, WorkspaceT& ws) {
+          loader.template operator()<Ts>(arg, ws);
+      }) && ...)> {};
+
+template <typename TupleT, typename LoaderFun, typename WorkspaceT, typename ProcessorFun>
+struct is_loader_and_processor_for_std_tuple : std::false_type {};
+
+template <typename... Ts, typename LoaderFun, typename WorkspaceT, typename ProcessorFun>
+struct is_loader_and_processor_for_std_tuple<std::tuple<Ts...>, LoaderFun, WorkspaceT, ProcessorFun>
+    : std::bool_constant<((requires(LoaderFun& loader, ProcessorFun& proc, const std::string_view arg, WorkspaceT& ws) {
+          proc(loader.template operator()<Ts>(arg, ws));
+      }) && ...)> {};
+
 //  dispatch_data_operation template function implementation
 //  Generic helper to dynamically load and dispatch data (from memory or disk) to a processor lambda
 template <
