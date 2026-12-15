@@ -439,7 +439,7 @@ namespace TinyDIP
 
     //  Reference: https://codereview.stackexchange.com/q/288432/231235
     template<std::floating_point T>
-    constexpr bool is_integer(T input)
+    constexpr bool is_integer(const T input)
     {
         T integer_part;
         return std::modf(input, &integer_part) == 0;
