@@ -59,10 +59,11 @@ namespace TinyDIP
     }
 
     //  all_zero template function implementation
-    template<typename ElementT>
+    template<std::default_initializable ElementT>
+    requires ((!std::is_pointer_v<ElementT>) && std::predicate<std::equal_to<>, const ElementT&, const ElementT&>)
     constexpr auto all_zero(const Image<ElementT>& input)
     {
-        return all_of(input, [](const auto& element) { return element == 0; });
+        return all_of(input, [](const ElementT& element) constexpr { return element == ElementT{}; });
     }
 
     //  all_negative template function implementation
