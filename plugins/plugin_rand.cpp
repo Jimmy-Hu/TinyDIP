@@ -1,7 +1,6 @@
 /* Developed by Jimmy Hu */
 /* Isolated Compilation Unit for rand command */
 
-#include "../main.h"
 #include "plugin_api.h"
 
 namespace handlers
@@ -21,71 +20,51 @@ namespace handlers
         }
     };
 
-
     //  rand_generator template function implementation
     template <
-        std::invocable<const std::string_view, Workspace&, TinyDIP::Image<double>&&> ImageSaverFun = MetaImageIO::Saver
+        string_token_range RangeT = std::span<const std::string_view>,
+        std::invocable<const std::string_view, Workspace&, TinyDIP::Image<double>&&> ImageSaverFun = MetaImageIO::Saver,
+        typename OStreamT = std::ostream
     >
+    requires(std::derived_from<std::remove_cvref_t<OStreamT>, std::ostream>)
     constexpr void rand_generator(
         Workspace& workspace,
-        std::span<const std::string_view> args,
-        std::ostream& os = std::cout,
+        const RangeT& args,
+        OStreamT& os = std::cout,
         ImageSaverFun&& image_saver_fun = ImageSaverFun{})
     {
         auto dispatch_generation = [&]
-        (std::uniform_random_bit_generator auto&& urbg, const std::string_view& out_path, std::span<const std::size_t> sz)
+        (std::uniform_random_bit_generator auto&& urbg, const std::string_view out_path, std::span<const std::size_t> sz)
         {
             std::uniform_real_distribution<double> dist{};
             using UrbgType = std::remove_cvref_t<decltype(urbg)>;
             using DistType = decltype(dist);
 
             RandomGenerator<UrbgType, DistType> gen{urbg, dist};
-
-            //  Calling the dynamic range-based generate overload directly from TinyDIP.
             auto output_img = TinyDIP::generate(gen, sz);
 
-            // Dynamically save image via the injected saver abstraction
             image_saver_fun(out_path, workspace, std::move(output_img));
             os << "Saved to " << out_path << "\n";
         };
 
-        std::map<std::string_view, std::function<void(const std::string_view&, std::span<const std::size_t>)>> urbg_mapping = {
-            {"knuth_b",       [&]
-                (const std::string_view& out_path, std::span<const std::size_t> sz)
-                { dispatch_generation(std::knuth_b{std::random_device{}()}, out_path, sz); }
-            },
-            {"minstd_rand",   [&]
-                (const std::string_view& out_path, std::span<const std::size_t> sz)
-                { dispatch_generation(std::minstd_rand{std::random_device{}()}, out_path, sz); }
-            },
-            {"minstd_rand0",  [&]
-                (const std::string_view& out_path, std::span<const std::size_t> sz)
-                { dispatch_generation(std::minstd_rand0{std::random_device{}()}, out_path, sz); }
-            },
-            {"mt19937",       [&]
-                (const std::string_view& out_path, std::span<const std::size_t> sz)
-                { dispatch_generation(std::mt19937{std::random_device{}()}, out_path, sz); }
-            },
-            {"mt19937_64",    [&]
-                (const std::string_view& out_path, std::span<const std::size_t> sz)
-                { dispatch_generation(std::mt19937_64{std::random_device{}()}, out_path, sz); }
-            },
-            {"ranlux24",      [&]
-                (const std::string_view& out_path, std::span<const std::size_t> sz)
-                { dispatch_generation(std::ranlux24{std::random_device{}()}, out_path, sz); }
-            },
-            {"ranlux24_base", [&]
-                (const std::string_view& out_path, std::span<const std::size_t> sz)
-                { dispatch_generation(std::ranlux24_base{std::random_device{}()}, out_path, sz); }
-            },
-            {"ranlux48",      [&]
-                (const std::string_view& out_path, std::span<const std::size_t> sz)
-                { dispatch_generation(std::ranlux48{std::random_device{}()}, out_path, sz); }
-            },
-            {"ranlux48_base", [&]
-                (const std::string_view& out_path, std::span<const std::size_t> sz)
-                { dispatch_generation(std::ranlux48_base{std::random_device{}()}, out_path, sz); }
-            }
+        auto make_urbg_entry = [&]<typename UrbgT>(std::type_identity<UrbgT>)
+        {
+            return [&](const std::string_view out_path, std::span<const std::size_t> sz)
+            {
+                dispatch_generation(UrbgT{std::random_device{}()}, out_path, sz);
+            };
+        };
+
+        std::map<std::string_view, std::function<void(const std::string_view, std::span<const std::size_t>)>> urbg_mapping = {
+            {"knuth_b",       make_urbg_entry(std::type_identity<std::knuth_b>{})},
+            {"minstd_rand",   make_urbg_entry(std::type_identity<std::minstd_rand>{})},
+            {"minstd_rand0",  make_urbg_entry(std::type_identity<std::minstd_rand0>{})},
+            {"mt19937",       make_urbg_entry(std::type_identity<std::mt19937>{})},
+            {"mt19937_64",    make_urbg_entry(std::type_identity<std::mt19937_64>{})},
+            {"ranlux24",      make_urbg_entry(std::type_identity<std::ranlux24>{})},
+            {"ranlux24_base", make_urbg_entry(std::type_identity<std::ranlux24_base>{})},
+            {"ranlux48",      make_urbg_entry(std::type_identity<std::ranlux48>{})},
+            {"ranlux48_base", make_urbg_entry(std::type_identity<std::ranlux48_base>{})}
         };
 
         auto print_available_urbgs = [&]()
@@ -102,22 +81,39 @@ namespace handlers
             os << '\n';
         };
 
-        if (std::ranges::size(args) < 3)
+        auto it_arg = std::ranges::begin(args);
+        const auto end_arg = std::ranges::end(args);
+        if (it_arg == end_arg)
         {
-            os << "Usage: rand <urbg_type> <output_bmp | $var> <dim1> [dim2] [dim3] ...\n";
+            print_command_usage(os, "rand");
+            print_available_urbgs();
+            return;
+        }
+        const std::string_view urbg_type(*it_arg);
+        ++it_arg;
+        if (it_arg == end_arg)
+        {
+            print_command_usage(os, "rand");
+            print_available_urbgs();
+            return;
+        }
+        const std::string_view output_arg(*it_arg);
+        ++it_arg;
+        if (it_arg == end_arg)
+        {
+            print_command_usage(os, "rand");
             print_available_urbgs();
             return;
         }
 
-        const std::string_view urbg_type = args[0];
-        const std::string_view output_arg = args[1];
-        
         std::vector<std::size_t> sizes;
-        sizes.reserve(std::ranges::size(args) - 2);
-        
-        for (std::size_t i = 2; i < std::ranges::size(args); ++i)
+        if constexpr (std::ranges::sized_range<RangeT>)
         {
-            sizes.emplace_back(parse_arg<std::size_t>(args[i]));
+            sizes.reserve(std::ranges::size(args) - 2);
+        }
+        for (; it_arg != end_arg; ++it_arg)
+        {
+            sizes.emplace_back(parse_arg<std::size_t>(std::string_view(*it_arg)));
         }
 
         os << "Generating random image with dimensions: ";
@@ -141,14 +137,11 @@ namespace handlers
 
 extern "C" TINYDIP_PLUGIN_EXPORT void register_plugin_commands(CommandRegistry& registry)
 {
-    // Define human-readable pipeline schema routing constants locally
-    constexpr auto GeneratorSchema = IOSchema{ -1, 1 };
-    constexpr auto TerminatorSchema = IOSchema{ 0, -1 };
-    constexpr auto TransformerSchema = IOSchema{ 0, 1 };
-    constexpr auto CombinerSchema = IOSchema{ 0, 2 };
-    constexpr auto IndependentSchema = IOSchema{ -1, -1 };
-
-    registry.register_command("rand", "Generate random multi-dimensional image with specified URBG.", GeneratorSchema, 
+    register_plugin_command(
+        registry,
+        "rand",
+        "Generate random multi-dimensional image with specified URBG.",
+        GeneratorSchema,
         [](Workspace& workspace, std::span<const std::string_view> args, std::ostream& os)
         {
             handlers::rand_generator(workspace, args, os);
