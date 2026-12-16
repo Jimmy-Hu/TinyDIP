@@ -709,7 +709,8 @@ namespace TinyDIP
     //  https://codereview.stackexchange.com/a/293069/231235
     template<class ExecutionPolicy, typename ElementT>
     requires((std::is_execution_policy_v<std::remove_cvref_t<ExecutionPolicy>>) &&
-             (std::floating_point<ElementT> || std::integral<ElementT> || is_complex<ElementT>::value))
+             (std::floating_point<ElementT> || std::integral<ElementT> || is_complex<ElementT>::value) &&
+             (!std::same_as<std::remove_cv_t<ElementT>, bool>))
     constexpr static auto convolution(ExecutionPolicy&& execution_policy, const Image<ElementT>& image, const Image<ElementT>& kernel, const bool is_size_same = false)
     {
         /*  ranges::to support list: https://stackoverflow.com/a/74662256/6667035
