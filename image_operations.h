@@ -47,6 +47,27 @@ namespace TinyDIP
         );
     }
 
+    
+    //  all_of template function implementation (with ExecutionPolicy)
+    template<
+        class ExecutionPolicy,
+        std::destructible ElementT,
+        std::indirect_unary_predicate<image_data_const_iterator_t<ElementT>> UnaryPredicate
+    >
+    requires (
+        std::is_execution_policy_v<std::remove_cvref_t<ExecutionPolicy>> &&
+        std::copy_constructible<UnaryPredicate>
+    )
+    auto all_of(ExecutionPolicy&& execution_policy, const Image<ElementT>& input, UnaryPredicate p)
+    {
+        return std::all_of(
+            std::forward<ExecutionPolicy>(execution_policy),
+            std::ranges::cbegin(input.getImageData()),
+            std::ranges::cend(input.getImageData()),
+            std::move(p)
+        );
+    }
+
     //  all_positive template function implementation
     template<typename ElementT>
     requires ((!std::is_pointer_v<ElementT>) && std::predicate<std::greater<>, const ElementT&, int>)
