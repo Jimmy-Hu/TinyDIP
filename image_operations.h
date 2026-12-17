@@ -130,10 +130,11 @@ namespace TinyDIP
     }
 
     //  none_positive template function implementation
-    template<typename ElementT>
+    template<std::destructible ElementT>
+    requires std::indirect_unary_predicate<predicate_detail::StrictlyPositivePredicate, image_data_const_iterator_t<ElementT>>
     constexpr auto none_positive(const Image<ElementT>& input)
     {
-        return none_of(input, [](const auto& element) { return element > 0; });
+        return none_of(input, predicate_detail::StrictlyPositivePredicate{});
     }
 
     //  none_non_negative template function implementation
