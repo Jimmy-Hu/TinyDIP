@@ -68,6 +68,132 @@ namespace TinyDIP
         );
     }
 
+    namespace predicate_detail
+    {
+        struct StrictlyPositivePredicate
+        {
+            template<typename ValueT>
+            requires (
+                std::same_as<std::remove_cvref_t<ValueT>, bool> ||
+                ((!std::is_pointer_v<std::remove_cvref_t<ValueT>>) &&
+                 std::default_initializable<std::remove_cvref_t<ValueT>> &&
+                 std::predicate<std::greater<>, const std::remove_cvref_t<ValueT>&, const std::remove_cvref_t<ValueT>&>)
+            )
+            [[nodiscard]] constexpr bool operator()(const ValueT& value) const noexcept
+            {
+                using CleanT = std::remove_cvref_t<ValueT>;
+                if constexpr (std::same_as<CleanT, bool>)
+                {
+                    return value;
+                }
+                else
+                {
+                    return value > CleanT{};
+                }
+            }
+
+            template<typename PixelT>
+            requires (
+                (!std::same_as<std::remove_cvref_t<PixelT>, bool>) &&
+                (!(std::default_initializable<std::remove_cvref_t<PixelT>> &&
+                   std::predicate<std::greater<>, const std::remove_cvref_t<PixelT>&, const std::remove_cvref_t<PixelT>&>)) &&
+                requires(const PixelT& px)
+                {
+                    requires std::ranges::input_range<decltype((px.channels))>;
+                } &&
+                (std::same_as<std::remove_cvref_t<std::ranges::range_value_t<decltype((std::declval<const PixelT&>().channels))>>, bool> ||
+                 ((!std::is_pointer_v<std::remove_cvref_t<std::ranges::range_value_t<decltype((std::declval<const PixelT&>().channels))>>>) &&
+                  std::default_initializable<std::remove_cvref_t<std::ranges::range_value_t<decltype((std::declval<const PixelT&>().channels))>>> &&
+                  std::predicate<
+                      std::greater<>,
+                      const std::remove_cvref_t<std::ranges::range_value_t<decltype((std::declval<const PixelT&>().channels))>>&,
+                      const std::remove_cvref_t<std::ranges::range_value_t<decltype((std::declval<const PixelT&>().channels))>>&>))
+            )
+            [[nodiscard]] constexpr bool operator()(const PixelT& pixel) const noexcept
+            {
+                return std::ranges::all_of(
+                    std::ranges::cbegin(pixel.channels),
+                    std::ranges::cend(pixel.channels),
+                    *this
+                );
+            }
+        };
+
+        struct NonNegativePredicate
+        {
+            template<typename ValueT>
+            requires (
+                std::same_as<std::remove_cvref_t<ValueT>, bool> ||
+                ((!std::is_pointer_v<std::remove_cvref_t<ValueT>>) &&
+                 std::default_initializable<std::remove_cvref_t<ValueT>> &&
+                 std::predicate<std::greater_equal<>, const std::remove_cvref_t<ValueT>&, const std::remove_cvref_t<ValueT>&>)
+            )
+            [[nodiscard]] constexpr bool operator()(const ValueT& value) const noexcept
+            {
+                using CleanT = std::remove_cvref_t<ValueT>;
+                if constexpr (std::same_as<CleanT, bool> || std::unsigned_integral<CleanT>)
+                {
+                    (void)value;
+                    return true;
+                }
+                else
+                {
+                    return value >= CleanT{};
+                }
+            }
+
+            template<typename PixelT>
+            requires (
+                (!std::same_as<std::remove_cvref_t<PixelT>, bool>) &&
+                (!(std::default_initializable<std::remove_cvref_t<PixelT>> &&
+                   std::predicate<std::greater_equal<>, const std::remove_cvref_t<PixelT>&, const std::remove_cvref_t<PixelT>&>)) &&
+                requires(const PixelT& px)
+                {
+                    requires std::ranges::input_range<decltype((px.channels))>;
+                } &&
+                (std::same_as<std::remove_cvref_t<std::ranges::range_value_t<decltype((std::declval<const PixelT&>().channels))>>, bool> ||
+                 ((!std::is_pointer_v<std::remove_cvref_t<std::ranges::range_value_t<decltype((std::declval<const PixelT&>().channels))>>>) &&
+                  std::default_initializable<std::remove_cvref_t<std::ranges::range_value_t<decltype((std::declval<const PixelT&>().channels))>>> &&
+                  std::predicate<
+                      std::greater_equal<>,
+                      const std::remove_cvref_t<std::ranges::range_value_t<decltype((std::declval<const PixelT&>().channels))>>&,
+                      const std::remove_cvref_t<std::ranges::range_value_t<decltype((std::declval<const PixelT&>().channels))>>&>))
+            )
+            [[nodiscard]] constexpr bool operator()(const PixelT& pixel) const noexcept
+            {
+                using ChanT = std::remove_cvref_t<std::ranges::range_value_t<decltype((pixel.channels))>>;
+                if constexpr (std::same_as<ChanT, bool> || std::unsigned_integral<ChanT>)
+                {
+                    (void)pixel;
+                    return true;
+                }
+                else
+                {
+                    return std::ranges::all_of(
+                        std::ranges::cbegin(pixel.channels),
+                        std::ranges::cend(pixel.channels),
+                        *this
+                    );
+                }
+            }
+        };
+
+        template <typename T>
+        inline constexpr bool is_always_non_negative_element_v =
+            std::same_as<std::remove_cvref_t<T>, bool> ||
+            std::unsigned_integral<std::remove_cvref_t<T>> ||
+            (requires(const T& px) { requires std::ranges::input_range<decltype((px.channels))>; } &&
+             []<typename ElemT>() consteval
+             {
+                 if constexpr (requires(const ElemT& px) { requires std::ranges::input_range<decltype((px.channels))>; })
+                 {
+                     using ChanT = std::remove_cvref_t<std::ranges::range_value_t<decltype((std::declval<const ElemT&>().channels))>>;
+                     return std::same_as<ChanT, bool> || std::unsigned_integral<ChanT>;
+                 }
+                 return false;
+             }.template operator()<std::remove_cvref_t<T>>());
+    }   // namespace predicate_detail
+
     //  all_positive template function implementation
     template<typename ElementT>
     requires ((!std::is_pointer_v<ElementT>) && std::predicate<std::greater<>, const ElementT&, int>)
