@@ -13,16 +13,7 @@
 #include "../image_operations.h"
 #include "../timer.h"
 
-//  remove_extension Function Implementation
-//  Copy from: https://stackoverflow.com/a/6417908/6667035
-std::string remove_extension(const std::string& filename)
-{
-    size_t lastdot = filename.find_last_of(".");
-    if (lastdot == std::string::npos) return filename;
-    return filename.substr(0, lastdot);
-}
-
-int main(int argc, char* argv[])
+int main(int argc, [[maybe_unused]] char* argv[])
 {
     TinyDIP::Timer timer1;
     omp_set_num_threads(18); // Use 18 threads for all consecutive parallel regions
