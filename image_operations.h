@@ -40,7 +40,11 @@ namespace TinyDIP
     >
     constexpr auto all_of(const Image<ElementT>& input, UnaryPredicate p)
     {
-        return std::ranges::all_of(std::ranges::begin(input.getImageData()), std::ranges::end(input.getImageData()), p);
+        return std::ranges::all_of(
+            std::ranges::cbegin(input.getImageData()),
+            std::ranges::cend(input.getImageData()),
+            std::move(p)
+        );
     }
 
     //  all_positive template function implementation
