@@ -191,6 +191,7 @@ namespace TinyDIP
         std::floating_point FloatingType,
         typename InterpolatorType
     >
+    requires (!std::is_void_v<InterpolatorType> && !std::is_reference_v<InterpolatorType> && !std::is_const_v<InterpolatorType>)
     Image<ElementT> warp_perspective_cuda(
         const Image<ElementT>& src,
         const linalg::Matrix<FloatingType>& homography_inv,
