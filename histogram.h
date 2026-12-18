@@ -105,7 +105,8 @@ namespace TinyDIP
         }
 
         template<class Comp>
-        requires (!std::same_as<Comp, HistogramKeyLess<ElementT>>)
+        requires (!std::same_as<Comp, HistogramKeyLess<ElementT>> &&
+                  std::strict_weak_order<Comp, ElementT, ElementT>)
         Histogram(const std::map<ElementT, CountT, Comp>& input)
             : histogram(std::in_place_type<map_type>, std::ranges::begin(input), std::ranges::end(input))
         {
