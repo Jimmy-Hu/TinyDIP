@@ -119,16 +119,28 @@ namespace TinyDIP
         }
 
         template<typename T, std::size_t N, typename BinaryOp>
+        requires (
+            std::default_initializable<T> &&
+            std::copy_constructible<BinaryOp> &&
+            std::invocable<const BinaryOp&, const T&, const T&> &&
+            std::convertible_to<std::invoke_result_t<const BinaryOp&, const T&, const T&>, T> &&
+            std::assignable_from<T&, T>
+        )
         [[nodiscard]] constexpr std::array<T, N> apply_array_op(
             const std::array<T, N>& lhs,
             const std::array<T, N>& rhs,
             const BinaryOp op
-        ) noexcept(noexcept(static_cast<T>(op(std::declval<const T&>(), std::declval<const T&>()))))
+        ) noexcept(
+            std::is_nothrow_default_constructible_v<T> &&
+            std::is_nothrow_invocable_v<const BinaryOp&, const T&, const T&> &&
+            std::is_nothrow_convertible_v<std::invoke_result_t<const BinaryOp&, const T&, const T&>, T> &&
+            std::is_nothrow_assignable_v<T&, T>
+        )
         {
             std::array<T, N> output{};
             for (std::size_t i = 0; i < N; ++i)
             {
-                output[i] = static_cast<T>(op(lhs[i], rhs[i]));
+                output[i] = static_cast<T>(std::invoke(op, lhs[i], rhs[i]));
             }
             return output;
         }
