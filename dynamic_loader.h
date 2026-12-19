@@ -9,6 +9,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <type_traits>
 
 #ifdef _WIN32
 #define NOMINMAX // Prevents <windows.h> from defining min/max macros
@@ -69,6 +70,7 @@ public:
     }
 
     template <typename Signature>
+    requires (std::is_pointer_v<Signature> && std::is_function_v<std::remove_pointer_t<Signature>>)
     Signature get_function(const std::string_view symbol_name) const
     {
 #ifdef _WIN32
