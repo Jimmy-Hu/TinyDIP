@@ -452,6 +452,25 @@ namespace TinyDIP
     }
 
     #ifdef USE_BOOST_MULTIDIMENSIONAL_ARRAY
+    namespace multi_array_detail
+    {
+        template<is_multi_array T1, is_multi_array T2, typename ElemBinaryOp>
+        requires (is_multi_array_dimensionality_equal<T1, T2> &&
+                  std::copy_constructible<ElemBinaryOp> &&
+                  std::invocable<const ElemBinaryOp&, decltype(std::declval<const T1&>()[0]), decltype(std::declval<const T2&>()[0])>)
+        constexpr auto apply_multi_array_binary(const T1& input1, const T2& input2, const ElemBinaryOp op)
+        {
+            if (input1.num_dimensions() != input2.num_dimensions())
+                throw std::logic_error("Array dimensions are different");
+            if (*input1.shape() != *input2.shape())
+                throw std::logic_error("Array shapes are different");
+            boost::multi_array output(input1);
+            for (decltype(+input1.shape()[0]) i = 0; i < input1.shape()[0]; ++i)
+                output[i] = std::invoke(op, input1[i], input2[i]);
+            return output;
+        }
+    }
+
     //  Multiplication
     template<typename T1, typename T2>
     requires(std::invocable<std::multiplies<>, const T1&, const T2&>)
