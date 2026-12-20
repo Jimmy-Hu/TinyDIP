@@ -442,7 +442,7 @@ namespace TinyDIP
     constexpr bool is_integer(const T input)
     {
         T integer_part;
-        return std::modf(input, &integer_part) == 0;
+        return std::modf(input, &integer_part) == T{};
     }
 
     template<std::integral T>
