@@ -483,14 +483,11 @@ namespace TinyDIP
     requires (is_multi_array_dimensionality_equal<T1, T2>)
     constexpr auto element_wise_multiplication(const T1& input1, const T2& input2)
     {
-        if (input1.num_dimensions() != input2.num_dimensions())     //  Dimensions are different, unable to perform element-wise add operation
-            throw std::logic_error("Array dimensions are different");
-        if (*input1.shape() != *input2.shape())                     //  Shapes are different, unable to perform element-wise add operation
-            throw std::logic_error("Array shapes are different");
-        boost::multi_array output(input1);                          //  drawback to be improved: avoiding copying whole input1 array into output, but with appropriate memory allocation
-        for (decltype(+input1.shape()[0]) i = 0; i < input1.shape()[0]; ++i)
-            output[i] = element_wise_multiplication(input1[i], input2[i]);
-        return output;
+        return multi_array_detail::apply_multi_array_binary(
+            input1,
+            input2,
+            [](const auto& a, const auto& b) { return element_wise_multiplication(a, b); }
+        );
     }
 
     //  Division
