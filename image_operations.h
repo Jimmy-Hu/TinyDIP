@@ -195,11 +195,14 @@ namespace TinyDIP
     }   // namespace predicate_detail
 
     //  all_positive template function implementation
-    template<typename ElementT>
-    requires ((!std::is_pointer_v<ElementT>) && std::predicate<std::greater<>, const ElementT&, int>)
+    template<std::destructible ElementT>
+    requires std::indirect_unary_predicate<
+        predicate_detail::StrictlyPositivePredicate,
+        image_data_const_iterator_t<ElementT>
+    >
     constexpr auto all_positive(const Image<ElementT>& input)
     {
-        return all_of(input, [](const auto& element) { return element > 0; });
+        return all_of(input, predicate_detail::StrictlyPositivePredicate{});
     }
 
     //  all_non_negative template function implementation
