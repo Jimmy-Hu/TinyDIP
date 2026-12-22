@@ -742,6 +742,15 @@ using custom_and_multichannel_image_types = tuple_cat_t<
     tuple_map_t<image_t, all_multichannel_types>
 >;
 
+
+using all_container_dispatch_types = tuple_cat_t<
+    master_data_types,
+    all_pixel_vector_types,
+    all_gaussian_params_vector_types,
+    master_image_container_types,
+    master_nested_container_types
+>;
+
 template <typename T>
 inline constexpr bool is_sequence_container_v =
     is_vector_v<T> || is_deque_v<T> || is_list_v<T> || is_std_array_v<T>;
