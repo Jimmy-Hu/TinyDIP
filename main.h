@@ -570,11 +570,15 @@ using multichannel_t = TinyDIP::MultiChannel<T>;
 template <typename T>
 using image_t = TinyDIP::Image<T>;
 
-// gaussian_params_t helper alias
-// gaussian_params_t is a helper alias to bridge GaussianParameters2D's NTTP for tuple mapping.
-// Helper alias to bridge GaussianParameters2D's NTTP for tuple mapping
+// Helper aliases to bridge 2D Gaussian parameter models for tuple mapping
 template <typename T>
 using gaussian_params_t = TinyDIP::GaussianParameters2D<T>;
+
+template <typename T>
+using super_gaussian_params_t = TinyDIP::SuperGaussianParameters2D<T>;
+
+template <typename T>
+using asymmetric_super_gaussian_params_t = TinyDIP::AsymmetricSuperGaussianParameters2D<T>;
 
 // Helper aliases to bridge TinyDIP::Histogram for tuple mapping
 template <typename T>
@@ -638,7 +642,12 @@ using all_deque_types = tuple_map_t<std::deque, core_numeric_types>;
 using all_list_types = tuple_map_t<std::list, core_numeric_types>;
 using all_array_types = generate_arrays_t<core_numeric_types, 3, 4>;
 using all_custom_scalar_types = std::tuple<TinyDIP::RGB, TinyDIP::RGB_DOUBLE, TinyDIP::HSV>;
-using all_gaussian_params_types = tuple_map_t<gaussian_params_t, core_floating_point_types>;
+using all_gaussian_params_types = tuple_cat_t<
+    tuple_map_t<gaussian_params_t, core_floating_point_types>,
+    tuple_map_t<super_gaussian_params_t, core_floating_point_types>,
+    tuple_map_t<asymmetric_super_gaussian_params_t, core_floating_point_types>
+>;
+using all_gaussian_params_vector_types = tuple_map_t<std::vector, all_gaussian_params_types>;
 using histogram_capable_types = tuple_cat_t<
     core_numeric_types,
     all_custom_scalar_types,
@@ -682,7 +691,8 @@ using master_scalar_types = tuple_cat_t<
     leaf_scalar_types,
     sequence_container_types,
     all_pixel_vector_types,
-    all_gaussian_params_types
+    all_gaussian_params_types,
+    all_gaussian_params_vector_types
 >;
 
 // Master Image Tuple (Exhaustively includes ALL valid image structures)
