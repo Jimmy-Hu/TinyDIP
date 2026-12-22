@@ -402,6 +402,17 @@ requires (std::is_arithmetic_v<T> && !std::same_as<T, bool>)
     return ec == std::errc() && ptr == last;
 }
 
+[[nodiscard]] inline bool refers_to_existing_image_file(const std::string_view clean_sv)
+{
+    if (clean_sv.empty())
+    {
+        return false;
+    }
+    std::error_code ec;
+    const std::filesystem::path p{ std::string(clean_sv) };
+    return std::filesystem::exists(p, ec) ||
+           (!p.has_extension() && std::filesystem::exists(std::string(clean_sv) + ".bmp", ec));
+}
 
 template <typename T>
 requires (std::is_arithmetic_v<T> && !std::same_as<T, bool>)
