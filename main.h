@@ -402,6 +402,19 @@ requires (std::is_arithmetic_v<T> && !std::same_as<T, bool>)
     return ec == std::errc() && ptr == last;
 }
 
+
+template <typename T>
+requires (std::is_arithmetic_v<T> && !std::same_as<T, bool>)
+[[nodiscard]] inline bool try_parse_non_file_scalar(const std::string_view raw_arg, T& out)
+{
+    const std::string_view clean = sanitize_string_view(raw_arg);
+    if (clean.empty() || clean.starts_with('$') || refers_to_existing_image_file(clean))
+    {
+        return false;
+    }
+    return try_parse_exact_arithmetic(clean, out);
+}
+
 // ------------------------------------------------------------------------------------
 //  Iterable Container Detection Traits
 // ------------------------------------------------------------------------------------
