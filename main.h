@@ -766,6 +766,17 @@ inline constexpr bool is_sequence_container_v =
     is_vector_v<T> || is_deque_v<T> || is_list_v<T> || is_std_array_v<T>;
 
 
+//  for_each_type template function implementation
+template <typename TupleT, typename FunT>
+requires is_type_visitor_for_std_tuple<std::remove_cvref_t<TupleT>, FunT>::value
+constexpr void for_each_type(FunT&& func)
+{
+    [&]<typename... Ts>(std::type_identity<std::tuple<Ts...>>)
+    {
+        (func.template operator()<Ts>(), ...);
+    }(std::type_identity<TupleT>{});
+}
+
 //  canonicalize_target_type_key function implementation
 //  Canonicalizes user-supplied or RTTI/signature type strings (e.g. "TinyDIP::Image<float>",
 //  "MultiChannel<Float, 3>", "std::size_t") into a normalized lowercase key.
