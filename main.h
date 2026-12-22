@@ -1362,7 +1362,8 @@ public:
     struct Loader
     {
         template <typename ImageType = TinyDIP::Image<TinyDIP::RGB>>
-        constexpr ImageType operator()(const std::string_view arg, Workspace& ws) const
+        requires (std::copy_constructible<ImageType> && std::is_object_v<ImageType> && (!std::is_const_v<ImageType>))
+        constexpr ImageType operator()(const std::string_view arg, const Workspace& ws) const
         {
             if (arg.starts_with('$'))
             {
