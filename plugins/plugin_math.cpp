@@ -35,7 +35,7 @@ namespace handlers
     >
     requires(TinyDIP::is_tuple<CheckingTypes>::value &&
              TinyDIP::is_tuple<OutputCheckingTypes>::value &&
-             std::invocable<ImageLoaderFun, const std::string_view, Workspace&> &&
+             is_loader_for_std_tuple<CheckingTypes, ImageLoaderFun>::value &&
              is_saver_for_std_tuple<OutputCheckingTypes, ImageSaverFun>::value &&
              std::derived_from<std::remove_cvref_t<OStreamT>, std::ostream>)
     constexpr void subtract(
