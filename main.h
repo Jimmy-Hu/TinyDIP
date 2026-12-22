@@ -447,6 +447,13 @@ template <typename T> struct is_std_array : std::false_type {};
 template <typename T, std::size_t N> struct is_std_array<std::array<T, N>> : std::true_type {};
 template <typename T> inline constexpr bool is_std_array_v = is_std_array<T>::value;
 
+template <typename TupleT, typename FunT>
+struct is_bool_type_visitor_for_tuple : std::false_type {};
+
+template <template <typename...> class TupleLike, typename... Ts, typename FunT>
+struct is_bool_type_visitor_for_tuple<TupleLike<Ts...>, FunT>
+    : std::bool_constant<((requires(FunT&& f) { { std::forward<FunT>(f).template operator()<Ts>() } -> std::convertible_to<bool>; }) && ...)> {};
+
 //  match_any_type template function implementation
 template <typename TupleT, class FunT>
 constexpr bool match_any_type(FunT&& func)
