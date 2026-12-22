@@ -1,5 +1,5 @@
 /* Developed by Jimmy Hu */
-/* Shared Implementation Header for Trigonometric CLI Plugins (sin, cos, tan) */
+/* Shared Implementation Header for Unary Math & Trigonometric CLI Plugins */
 
 #ifndef TINYDIP_PLUGIN_TRIG_COMMON_H
 #define TINYDIP_PLUGIN_TRIG_COMMON_H
@@ -10,6 +10,11 @@ namespace handlers
 {
     namespace detail_trig
     {
+        template <typename T>
+        inline constexpr bool is_non_bool_math_arg_v =
+            (!TinyDIP::is_bool_data_v<std::remove_cvref_t<T>>) &&
+            (!std::same_as<std::remove_cvref_t<T>, std::vector<bool>::reference>);
+
         using trig_scalar_types = tuple_unique_t<leaf_scalar_types>;
 
         using trig_input_types = tuple_unique_t<tuple_cat_t<
