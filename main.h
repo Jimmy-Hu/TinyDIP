@@ -772,6 +772,12 @@ template <typename T>
 inline constexpr bool is_sequence_container_v =
     is_vector_v<T> || is_deque_v<T> || is_list_v<T> || is_std_array_v<T>;
 
+template <typename TupleT, typename FunT>
+struct is_type_visitor_for_std_tuple : std::false_type {};
+
+template <typename... Ts, typename FunT>
+struct is_type_visitor_for_std_tuple<std::tuple<Ts...>, FunT>
+    : std::bool_constant<((requires(FunT& f) { f.template operator()<Ts>(); }) && ...)> {};
 
 //  for_each_type template function implementation
 template <typename TupleT, typename FunT>
