@@ -29,12 +29,14 @@ namespace handlers
         string_token_range RangeT = std::span<const std::string_view>,
         typename ImageLoaderFun = MetaImageIO::Loader,
         typename ImageSaverFun = MetaImageIO::Saver,
-        typename OStreamT = std::ostream
+        typename OStreamT = std::ostream,
+        typename CheckingTypes = master_data_types,
+        typename OutputCheckingTypes = CheckingTypes
     >
-    requires(std::invocable<ImageLoaderFun, const std::string_view, Workspace&> &&
-             std::invocable<ImageSaverFun, const std::string_view, Workspace&, TinyDIP::Image<TinyDIP::RGB>&&> &&
-             std::invocable<ImageSaverFun, const std::string_view, Workspace&, TinyDIP::Image<double>&&> &&
-             std::invocable<ImageSaverFun, const std::string_view, Workspace&, TinyDIP::Image<TinyDIP::HSV>&&> &&
+    requires(TinyDIP::is_tuple<CheckingTypes>::value &&
+             TinyDIP::is_tuple<OutputCheckingTypes>::value &&
+             is_loader_for_std_tuple<CheckingTypes, ImageLoaderFun>::value &&
+             is_saver_for_std_tuple<OutputCheckingTypes, ImageSaverFun>::value &&
              std::derived_from<std::remove_cvref_t<OStreamT>, std::ostream>)
     constexpr void add(
         Workspace& workspace,
@@ -43,7 +45,7 @@ namespace handlers
         ImageLoaderFun&& image_loader_fun = ImageLoaderFun{},
         ImageSaverFun&& image_saver_fun = ImageSaverFun{})
     {
-        detail_binary_math::execute_binary_math_command<detail_add::AddOp>(
+        detail_binary_math::execute_binary_math_command<detail_add::AddOp, CheckingTypes, OutputCheckingTypes>(
             workspace,
             args,
             "add",
