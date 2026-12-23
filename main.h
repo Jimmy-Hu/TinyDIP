@@ -2761,69 +2761,6 @@ namespace handlers
         os << "Workspace loaded successfully.\n";
     }
 
-    //  min template function implementation
-    template <std::ranges::input_range RangeT>
-    requires (std::same_as<std::remove_cvref_t<std::ranges::range_value_t<RangeT>>, std::string_view> or
-              std::same_as<std::remove_cvref_t<std::ranges::range_value_t<RangeT>>, std::string> or
-              std::convertible_to<std::ranges::range_value_t<RangeT>, std::string_view> or
-              std::convertible_to<std::ranges::range_value_t<RangeT>, std::string>)
-    constexpr void min(
-        Workspace& workspace,
-        const RangeT& args,
-        std::ostream& os = std::cout
-    )
-    {
-        auto transform_handler = make_meta_scalar_handler<1>(
-            "min <input_data | $var> [output_var | $var]", 
-            "min", "Min", 
-            [](const auto& filtered_args, const std::string_view policy_str, std::ostream& os)
-            {
-                if (!std::ranges::empty(policy_str))
-                {
-                    os << "Warning: Execution policy '" << policy_str << "' is ignored for 'min'.\n";
-                }
-                os << "Calculating min of " << filtered_args[0] << "...\n";
-
-                return []<typename DataT>(DataT&& data) -> std::any
-                {
-                    using DecayedDataT = std::remove_cvref_t<DataT>;
-                    
-                    if constexpr (TinyDIP::is_complex_data_v<DecayedDataT>)
-                    {
-                        throw std::invalid_argument("Input data type (complex) does not support min (elements are not comparable).");
-                        return std::any{};
-                    }
-                    else if constexpr (TinyDIP::is_Image<DecayedDataT>::value)
-                    {
-                        if constexpr (requires { TinyDIP::min(std::forward<DataT>(data)); })
-                        {
-                            return TinyDIP::min(std::forward<DataT>(data));
-                        }
-                        else
-                        {
-                            throw std::invalid_argument("Input image type does not support min.");
-                            return std::any{};
-                        }
-                    }
-                    else
-                    {
-                        if constexpr (requires { std::ranges::min(std::forward<DataT>(data)); })
-                        {
-                            return std::ranges::min(std::forward<DataT>(data));
-                        }
-                        else
-                        {
-                            throw std::invalid_argument("Input container type does not support min (elements are not comparable).");
-                            return std::any{};
-                        }
-                    }
-                };
-            }
-        );
-
-        transform_handler(workspace, args, os);
-    }
-
     //  multiply template function implementation
     template <std::ranges::input_range RangeT>
     requires (std::same_as<std::remove_cvref_t<std::ranges::range_value_t<RangeT>>, std::string_view> or
