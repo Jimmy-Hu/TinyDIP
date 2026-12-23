@@ -2774,6 +2774,51 @@ namespace handlers
         return "";
     }
 
+    //  getPlane template function implementation
+    template <
+        string_token_range RangeT = std::span<const std::string_view>,
+        typename OStreamT = std::ostream
+    >
+    requires(std::derived_from<std::remove_cvref_t<OStreamT>, std::ostream>)
+    constexpr void getPlane(
+        Workspace& workspace,
+        const RangeT& args,
+        OStreamT& os = std::cout,
+        const std::size_t channel_index = 0
+    )
+    {
+        auto transform_handler = make_meta_transform_handler<2>(
+                getPlane_channel_description(channel_index), 
+                [&]<typename StreamT = std::ostream>(const auto& filtered_args, const std::string_view policy_str, StreamT& os)
+                requires(std::derived_from<std::remove_cvref_t<StreamT>, std::ostream>)
+                {
+                    os << "Extracting channel " << std::to_string(channel_index) << " of " << filtered_args[0];
+                    if (!std::ranges::empty(policy_str))
+                    {
+                        os << " (Policy: " << policy_str << ")";
+                    }
+                    os << "...\n";
+
+                    return [policy_str, &os, channel_index]<typename ImageType>(ImageType&& img) -> std::any
+                    {
+                        return dispatch_callable_with_policy(
+                            policy_str,
+                            os,
+                            "Input image does not support multi-channel plane extraction.",
+                            [channel_index](auto&&... call_args)
+                                requires requires { TinyDIP::getPlane(std::forward<decltype(call_args)>(call_args)..., channel_index); }
+                            {
+                                return TinyDIP::getPlane(std::forward<decltype(call_args)>(call_args)..., channel_index);
+                            },
+                            std::forward<ImageType>(img)
+                        );
+                    };
+                }
+            );
+
+        transform_handler(workspace, args, os);
+    }
+
     //  help template function implementation
     template <
         string_token_range RangeT = std::span<const std::string_view>,
