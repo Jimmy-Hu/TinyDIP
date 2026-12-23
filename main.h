@@ -2763,34 +2763,39 @@ namespace handlers
 
 	//  read template function implementation
     template <
-        std::ranges::input_range RangeT,
-        std::invocable<const std::string_view, Workspace&> ImageLoaderFun = MetaImageIO::Loader,
-        std::invocable<const std::string_view, Workspace&, TinyDIP::Image<TinyDIP::RGB>&&> ImageSaverFun = MetaImageIO::Saver
+        string_token_range RangeT = std::span<const std::string_view>,
+        typename ImageLoaderFun = MetaImageIO::Loader,
+        typename ImageSaverFun = MetaImageIO::Saver,
+        typename OStreamT = std::ostream,
+        typename CheckingTypes = master_image_types
     >
-    requires (std::same_as<std::remove_cvref_t<std::ranges::range_value_t<RangeT>>, std::string_view> or
-              std::same_as<std::remove_cvref_t<std::ranges::range_value_t<RangeT>>, std::string> or
-              std::convertible_to<std::ranges::range_value_t<RangeT>, std::string_view> or
-              std::convertible_to<std::ranges::range_value_t<RangeT>, std::string>)
+    requires(TinyDIP::is_tuple<CheckingTypes>::value &&
+             is_loader_for_std_tuple<CheckingTypes, ImageLoaderFun>::value &&
+             is_saver_for_std_tuple<CheckingTypes, ImageSaverFun>::value &&
+             std::derived_from<std::remove_cvref_t<OStreamT>, std::ostream>)
     constexpr void read(
         Workspace& workspace,
         const RangeT& args,
-        std::ostream& os = std::cout,
+        OStreamT& os = std::cout,
         ImageLoaderFun&& image_loader_fun = ImageLoaderFun{},
         ImageSaverFun&& image_saver_fun = ImageSaverFun{})
     {
-        if (std::ranges::empty(args))
+        auto it = std::ranges::begin(args);
+        const auto end = std::ranges::end(args);
+        if (it == end)
         {
-            os << "Usage: read <input_file> [$var]\n";
+            print_command_usage(os, "read");
             return;
         }
 
-        const std::string_view input_arg = args[0];
+        const std::string_view input_arg(*it);
         std::string output_arg_str{};
         std::string_view output_arg{};
 
-        if (std::ranges::size(args) > 1)
+        ++it;
+        if (it != end)
         {
-            output_arg = args[1];
+            output_arg = std::string_view(*it);
             if (!output_arg.starts_with('$'))
             {
                 os << "Error: Output must be a memory variable starting with '$'.\n";
@@ -2813,7 +2818,7 @@ namespace handlers
             image_saver_fun(output_arg, workspace, std::forward<ImageType>(input_img));
         };
 
-        if (!dispatch_data_operation<master_image_types>(input_arg, workspace, image_loader_fun, process_read))
+        if (!dispatch_data_operation<CheckingTypes>(input_arg, workspace, image_loader_fun, process_read))
         {
             os << "Error: Memory variable not found or unsupported type.\n";
             return;
