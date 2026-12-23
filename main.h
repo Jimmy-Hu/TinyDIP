@@ -760,6 +760,12 @@ using custom_and_multichannel_image_types = tuple_cat_t<
 >;
 
 
+using saveable_image_types = std::tuple<
+    TinyDIP::Image<TinyDIP::RGB>,
+    TinyDIP::Image<double>,
+    TinyDIP::Image<TinyDIP::HSV>
+>;
+
 using all_container_dispatch_types = tuple_cat_t<
     master_data_types,
     all_pixel_vector_types,
