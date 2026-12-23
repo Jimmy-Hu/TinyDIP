@@ -2756,6 +2756,24 @@ namespace handlers
         os << "Saved to " << output_arg << "\n";
     }
 
+    //  getPlane_channel_description function implementation
+    constexpr auto getPlane_channel_description(const std::size_t channel_index)
+    {
+        if (channel_index == 0)
+        {
+            return "getRplane";
+        }
+        else if (channel_index == 1)
+        {
+            return "getGplane";
+        }
+        else if (channel_index == 2)
+        {
+            return "getBplane";
+        }
+        return "";
+    }
+
     //  help template function implementation
     template <
         string_token_range RangeT = std::span<const std::string_view>,
