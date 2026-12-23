@@ -2690,6 +2690,72 @@ constexpr void execute_unary_transform_command(
 
 namespace handlers
 {
+
+    //  create_image_with_initial_value template function implementation
+    template <
+        string_token_range RangeT = std::span<const std::string_view>,
+        typename ImageSaverFun = MetaImageIO::Saver,
+        typename OStreamT = std::ostream,
+        std::regular ElementT = double
+    >
+    requires(std::derived_from<std::remove_cvref_t<OStreamT>, std::ostream> &&
+             std::invocable<ImageSaverFun, const std::string_view, Workspace&, TinyDIP::Image<ElementT>&&>)
+    constexpr void create_image_with_initial_value(
+        Workspace& workspace,
+        const RangeT& args,
+        const ElementT initial_value,
+        const std::string_view command_name,
+        OStreamT& os = std::cout,
+        ImageSaverFun&& image_saver_fun = ImageSaverFun{})
+    {
+        auto it = std::ranges::begin(args);
+        const auto end = std::ranges::end(args);
+        if (it == end)
+        {
+            print_command_usage(os, command_name);
+            return;
+        }
+
+        const std::string_view output_arg(*it);
+        ++it;
+        if (it == end)
+        {
+            print_command_usage(os, command_name);
+            return;
+        }
+        
+        std::vector<std::size_t> sizes;
+        if constexpr (std::ranges::sized_range<RangeT>)
+        {
+            sizes.reserve(std::ranges::size(args) - 1);
+        }
+
+        for (; it != end; ++it)
+        {
+            sizes.emplace_back(parse_arg<std::size_t>(std::string_view(*it)));
+        }
+
+        os << "Generating " << command_name << " image with dimensions: ";
+        for (std::size_t i = 0; i < std::ranges::size(sizes); ++i)
+        {
+            os << sizes[i];
+            if (i + 1 < std::ranges::size(sizes))
+            {
+                os << " x ";
+            }
+        }
+        os << "...\n";
+
+        auto output_img = TinyDIP::zeros<ElementT>(sizes);
+        if (initial_value != ElementT{})
+        {
+            output_img.setAllValue(initial_value);
+        }
+
+        image_saver_fun(output_arg, workspace, std::move(output_img));
+        os << "Saved to " << output_arg << "\n";
+    }
+
     //  help template function implementation
     template <
         string_token_range RangeT = std::span<const std::string_view>,
