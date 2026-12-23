@@ -2673,15 +2673,36 @@ constexpr void execute_unary_transform_command(
 
 namespace handlers
 {
-    //  help function implementation
+    //  help template function implementation
+    template <
+        string_token_range RangeT = std::span<const std::string_view>,
+        typename OStreamT = std::ostream
+    >
+    requires(std::derived_from<std::remove_cvref_t<OStreamT>, std::ostream>)
     constexpr void help(
         const CommandRegistry& registry,
         Workspace& workspace,
-        std::span<const std::string_view> args,
-        std::ostream& os = std::cout)
+        const RangeT& args,
+        OStreamT& os = std::cout)
     {
         (void)workspace;
-        (void)args;
+        if (!std::ranges::empty(args))
+        {
+            const std::string_view cmd_name = sanitize_string_view(std::string_view(*std::ranges::begin(args)));
+            const auto desc_opt = registry.get_description(cmd_name);
+            if (desc_opt.has_value())
+            {
+                os << cmd_name << " : " << *desc_opt << "\n";
+                print_command_usage(os, cmd_name);
+                return;
+            }
+            if (get_command_usage_registry().has_usage(cmd_name))
+            {
+                print_command_usage(os, cmd_name);
+                return;
+            }
+            os << "Unknown command: " << cmd_name << "\n";
+        }
         registry.list_commands(os);
     }
 
