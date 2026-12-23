@@ -2706,19 +2706,24 @@ namespace handlers
         registry.list_commands(os);
     }
 
-    //  load_workspace function implementation
+    //  load_workspace template function implementation
+    template <
+        string_token_range RangeT = std::span<const std::string_view>,
+        typename OStreamT = std::ostream
+    >
+    requires(std::derived_from<std::remove_cvref_t<OStreamT>, std::ostream>)
     constexpr void load_workspace(
         Workspace& workspace,
-        std::span<const std::string_view> args,
-        std::ostream& os = std::cout)
+        const RangeT& args,
+        OStreamT& os = std::cout)
     {
-        if (std::ranges::size(args) < 1)
+        if (std::ranges::empty(args))
         {
-            os << "Usage: load_workspace <directory_bundle_path>\n";
+            print_command_usage(os, "load_workspace");
             return;
         }
 
-        const std::string_view clean_arg = sanitize_string_view(args[0]);
+        const std::string_view clean_arg = sanitize_string_view(std::string_view(*std::ranges::begin(args)));
         const std::filesystem::path dir_path = std::string(clean_arg);
 
         if (!std::filesystem::exists(dir_path) || !std::filesystem::is_directory(dir_path))
@@ -2734,37 +2739,22 @@ namespace handlers
             if (entry.is_regular_file())
             {
                 const std::string name = entry.path().stem().string();
-                const std::string ext = entry.path().extension().string();
+                const std::string ext = get_lowercase_extension(entry.path());
+                constexpr std::array<std::string_view, 7> supported_exts = { ".bmp", ".dbmp", ".hsv", ".csv", ".ppm" };
 
-                if (ext == ".bmp")
+                if (match_any(ext, supported_exts))
                 {
-                    auto img = TinyDIP::bmp_read(entry.path().string().c_str(), true);
-                    workspace.store(name, std::move(img));
-                    os << "  Loaded " << entry.path().filename().string() << " -> $" << name << "\n";
-                }
-                else if (ext == ".dbmp")
-                {
-                    auto img = TinyDIP::double_image::read(entry.path().string().c_str(), true);
-                    workspace.store(name, std::move(img));
-                    os << "  Loaded " << entry.path().filename().string() << " -> $" << name << "\n";
-                }
-                else if (ext == ".hsv")
-                {
-                    auto img = TinyDIP::hsv_read(entry.path().string().c_str(), true);
-                    workspace.store(name, std::move(img));
-                    os << "  Loaded " << entry.path().filename().string() << " -> $" << name << "\n";
-                }
-                else if (ext == ".csv")
-                {
-                    auto img = TinyDIP::double_image::read_from_csv(entry.path().string().c_str());
-                    workspace.store(name, std::move(img));
-                    os << "  Loaded " << entry.path().filename().string() << " -> $" << name << "\n";
-                }
-                else if (ext == ".ppm")
-                {
-                    auto img = TinyDIP::pnm::read(entry.path());
-                    workspace.store(name, std::move(img));
-                    os << "  Loaded " << entry.path().filename().string() << " -> $" << name << "\n";
+                    const std::string full_path_str = entry.path().string();
+                    dispatch_data_operation<saveable_image_types>(
+                        full_path_str,
+                        workspace,
+                        MetaImageIO::Loader{},
+                        [&](auto&& img)
+                        {
+                            workspace.store(name, std::forward<decltype(img)>(img));
+                            os << "  Loaded " << entry.path().filename().string() << " -> $" << name << "\n";
+                        }
+                    );
                 }
             }
         }
