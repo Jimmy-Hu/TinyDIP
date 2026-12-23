@@ -1197,12 +1197,9 @@ int main(int argc, char* argv[])
             }
         },
         CommandBundle{"load_workspace", "Load memory variables from a directory bundle.", IndependentSchema, 
-            handlers::load_workspace
-        },
-        CommandBundle{ "multiply", "Multiply an image or container by a scalar.", TransformerSchema,
             [](Workspace& workspace, std::span<const std::string_view> args, std::ostream& os)
             {
-                handlers::multiply(workspace, args, os);
+                handlers::load_workspace(workspace, args, os);
             }
         },
         CommandBundle{"ones", "Generate an image filled with ones.", GeneratorSchema, 
