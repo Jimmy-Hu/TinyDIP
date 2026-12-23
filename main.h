@@ -759,6 +759,10 @@ using custom_and_multichannel_image_types = tuple_cat_t<
     tuple_map_t<image_t, all_multichannel_types>
 >;
 
+using complex_image_types = tuple_cat_t<
+    tuple_map_t<image_t, all_complex_types>,
+    tuple_map_t<image_t, all_complex_multichannel_types>
+>;
 
 using saveable_image_types = std::tuple<
     TinyDIP::Image<TinyDIP::RGB>,
