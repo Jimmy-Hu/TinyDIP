@@ -2827,6 +2827,81 @@ namespace handlers
         os << "Done.\n";
     }
 
+    //  save_workspace template function implementation
+    template <
+        string_token_range RangeT = std::span<const std::string_view>,
+        typename OStreamT = std::ostream
+    >
+    requires(std::derived_from<std::remove_cvref_t<OStreamT>, std::ostream>)
+    constexpr void save_workspace(
+        Workspace& workspace,
+        const RangeT& args,
+        OStreamT& os = std::cout)
+    {
+        if (std::ranges::empty(args))
+        {
+            print_command_usage(os, "save_workspace");
+            return;
+        }
+
+        const std::string_view clean_arg = sanitize_string_view(std::string_view(*std::ranges::begin(args)));
+        const std::filesystem::path dir_path = std::string(clean_arg);
+        std::filesystem::create_directories(dir_path);
+
+        os << "Saving workspace bundle to " << dir_path.string() << "...\n";
+
+        for (const auto& [name, value] : workspace.memory_store)
+        {
+            auto try_save_image = [&]<typename T>() -> bool
+            {
+                if (value.type() == typeid(T))
+                {
+                    const auto* img_ptr = std::any_cast<T>(&value);
+                    const std::filesystem::path file_path = dir_path / name;
+                    MetaImageIO::Saver{}(file_path.string(), workspace, T(*img_ptr));
+
+                    if constexpr (std::is_same_v<T, TinyDIP::Image<TinyDIP::RGB>>)
+                    {
+                        os << "  Saved $" << name << " -> " << file_path.string() << ".bmp\n";
+                    }
+                    else if constexpr (std::is_same_v<T, TinyDIP::Image<double>>)
+                    {
+                        os << "  Saved $" << name << " -> " << file_path.string() << ".dbmp\n";
+                    }
+                    else if constexpr (std::is_same_v<T, TinyDIP::Image<TinyDIP::HSV>>)
+                    {
+                        os << "  Saved $" << name << " -> " << file_path.string() << ".hsv\n";
+                    }
+                    return true;
+                }
+                return false;
+            };
+
+            if (match_any_type<saveable_image_types>(try_save_image))
+            {
+                // Saved successfully
+            }
+            else
+            {
+                auto try_skip_image = [&]<typename T>() -> bool
+                {
+                    if (value.type() == typeid(T))
+                    {
+                        os << "  Skipped $" << name << " (Serialization not implemented for this image type)\n";
+                        return true;
+                    }
+                    return false;
+                };
+
+                if (!match_any_type<master_image_types>(try_skip_image))
+                {
+                    os << "  Skipped $" << name << " (Unsupported serialization type)\n";
+                }
+            }
+        }
+        os << "Workspace saved successfully.\n";
+    }
+
 }
 
 #endif //TINYDIP_MAIN_H
