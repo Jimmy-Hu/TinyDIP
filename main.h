@@ -1735,11 +1735,11 @@ public:
     };
 
 private:
-    std::multimap<std::string, CommandInfo> commands;
+    std::multimap<std::string, CommandInfo, std::less<>> commands;
 
     [[nodiscard]] const CommandInfo* find_first_command_info(const std::string_view command_name) const
     {
-        const auto range = commands.equal_range(std::string(command_name));
+        const auto range = commands.equal_range(command_name);
         return (range.first != range.second) ? &(range.first->second) : nullptr;
     }
 
@@ -1757,11 +1757,18 @@ public:
 
     std::optional<IOSchema> get_schema(const std::string_view command_name) const
     {
-        auto range = commands.equal_range(std::string(command_name));
-
-        if (range.first != range.second)
+        if (const auto* info = find_first_command_info(command_name))
         {
-            return range.first->second.schema;
+            return info->schema;
+        }
+        return std::nullopt;
+    }
+
+    std::optional<std::string_view> get_description(const std::string_view command_name) const
+    {
+        if (const auto* info = find_first_command_info(command_name))
+        {
+            return info->description;
         }
         return std::nullopt;
     }
