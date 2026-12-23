@@ -205,6 +205,24 @@ namespace TinyDIP
         return all_of(input, predicate_detail::StrictlyPositivePredicate{});
     }
 
+    //  all_positive template function implementation (with ExecutionPolicy)
+    template<class ExecutionPolicy, std::destructible ElementT>
+    requires (
+        std::is_execution_policy_v<std::remove_cvref_t<ExecutionPolicy>> &&
+        std::indirect_unary_predicate<
+            predicate_detail::StrictlyPositivePredicate,
+            image_data_const_iterator_t<ElementT>
+        >
+    )
+    auto all_positive(ExecutionPolicy&& execution_policy, const Image<ElementT>& input)
+    {
+        return all_of(
+            std::forward<ExecutionPolicy>(execution_policy),
+            input,
+            predicate_detail::StrictlyPositivePredicate{}
+        );
+    }
+
     //  all_non_negative template function implementation
     template<typename ElementT>
     constexpr auto all_non_negative(const Image<ElementT>& input)
