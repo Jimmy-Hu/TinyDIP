@@ -242,6 +242,27 @@ namespace TinyDIP
         );
     }
 
+    //  all_positive template function implementation (for ranges with ExecutionPolicy)
+    template<class ExecutionPolicy, std::ranges::forward_range RangeT>
+    requires (
+        std::is_execution_policy_v<std::remove_cvref_t<ExecutionPolicy>> &&
+        (!is_Image<std::remove_cvref_t<RangeT>>::value) &&
+        (!is_Histogram_v<std::remove_cvref_t<RangeT>>) &&
+        std::indirect_unary_predicate<
+            predicate_detail::StrictlyPositivePredicate,
+            std::ranges::iterator_t<const std::remove_cvref_t<RangeT>>
+        >
+    )
+    bool all_positive(ExecutionPolicy&& execution_policy, const RangeT& input)
+    {
+        return std::all_of(
+            std::forward<ExecutionPolicy>(execution_policy),
+            std::ranges::cbegin(input),
+            std::ranges::cend(input),
+            predicate_detail::StrictlyPositivePredicate{}
+        );
+    }
+
     //  all_non_negative template function implementation
     template<typename ElementT>
     constexpr auto all_non_negative(const Image<ElementT>& input)
