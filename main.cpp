@@ -37,150 +37,82 @@ typedef boost::mpl::list<
     unsigned int, unsigned short int, unsigned long int, unsigned long long int,
     float, double, long double> test_types;
 
-//  [TODO] Avoid code duplication (https://codereview.stackexchange.com/a/267709/231235)
+template <std::regular T, typename InplaceOp>
+requires std::invocable<InplaceOp, TinyDIP::Image<T>&, TinyDIP::Image<T>>
+void verify_image_inplace_op(
+    const std::size_t size_x,
+    const std::size_t size_y,
+    const T init_val,
+    const T rhs_val,
+    InplaceOp&& inplace_op,
+    const T expected_val)
+{
+    auto test = TinyDIP::Image<T>(size_x, size_y, init_val);
+    inplace_op(test, TinyDIP::Image<T>(size_x, size_y, rhs_val));
+    BOOST_TEST(test == TinyDIP::Image<T>(size_x, size_y, expected_val));
+}
+
+constexpr std::size_t kMaxTestDim = std::numeric_limits<std::size_t>::max();
+
 BOOST_AUTO_TEST_CASE_TEMPLATE(image_elementwise_add_test, T, test_types)
 {
-    std::size_t size_x = 10;
-    std::size_t size_y = 10;
-    T initVal = 10;
-    T increment = 1;
-    auto test = TinyDIP::Image<T>(size_x, size_y, initVal);
-    test += TinyDIP::Image<T>(size_x, size_y, increment);
-    BOOST_TEST(test == TinyDIP::Image<T>(size_x, size_y, initVal + increment));
+    verify_image_inplace_op<T>(10, 10, T{10}, T{1}, [](auto& lhs, const auto& rhs) { lhs += rhs; }, T{10} + T{1});
 }
 
 BOOST_AUTO_TEST_CASE_TEMPLATE(image_elementwise_add_test_zero_dimensions, T, test_types)
 {
-    std::size_t size_x = 0;                         //  Test images with both of the dimensions having size zero.
-    std::size_t size_y = 0;                         //  Test images with both of the dimensions having size zero.
-    T initVal = 10;
-    T increment = 1;
-    auto test = TinyDIP::Image<T>(size_x, size_y, initVal);
-    test += TinyDIP::Image<T>(size_x, size_y, increment);
-    BOOST_TEST(test == TinyDIP::Image<T>(size_x, size_y, initVal + increment));
+    verify_image_inplace_op<T>(0, 0, T{10}, T{1}, [](auto& lhs, const auto& rhs) { lhs += rhs; }, T{10} + T{1});
 }
 
 BOOST_AUTO_TEST_CASE_TEMPLATE(image_elementwise_add_test_large_dimensions, T, test_types)
 {
-    std::size_t size_x = 18446744073709551615;       //  Test images with very large dimensions (std::numeric_limits<std::size_t>::max()).
-    std::size_t size_y = 18446744073709551615;       //  Test images with very large dimensions (std::numeric_limits<std::size_t>::max()).
-    T initVal = 10;
-    T increment = 1;
-    auto test = TinyDIP::Image<T>(size_x, size_y, initVal);
-    test += TinyDIP::Image<T>(size_x, size_y, increment);
-    BOOST_TEST(test == TinyDIP::Image<T>(size_x, size_y, initVal + increment));
+    verify_image_inplace_op<T>(kMaxTestDim, kMaxTestDim, T{10}, T{1}, [](auto& lhs, const auto& rhs) { lhs += rhs; }, T{10} + T{1});
 }
 
 BOOST_AUTO_TEST_CASE_TEMPLATE(image_elementwise_minus_test, T, test_types)
 {
-    std::size_t size_x = 10;
-    std::size_t size_y = 10;
-    T initVal = 10;
-    T difference = 1;
-    auto test = TinyDIP::Image<T>(size_x, size_y, initVal);
-    test -= TinyDIP::Image<T>(size_x, size_y, difference);
-    BOOST_TEST(test == TinyDIP::Image<T>(size_x, size_y, initVal - difference));
+    verify_image_inplace_op<T>(10, 10, T{10}, T{1}, [](auto& lhs, const auto& rhs) { lhs -= rhs; }, T{10} - T{1});
 }
 
 BOOST_AUTO_TEST_CASE_TEMPLATE(image_elementwise_minus_test_zero_dimensions, T, test_types)
 {
-    std::size_t size_x = 0;                         //  Test images with both of the dimensions having size zero.
-    std::size_t size_y = 0;                         //  Test images with both of the dimensions having size zero.
-    T initVal = 10;
-    T difference = 1;
-    auto test = TinyDIP::Image<T>(size_x, size_y, initVal);
-    test -= TinyDIP::Image<T>(size_x, size_y, difference);
-    BOOST_TEST(test == TinyDIP::Image<T>(size_x, size_y, initVal - difference));
+    verify_image_inplace_op<T>(0, 0, T{10}, T{1}, [](auto& lhs, const auto& rhs) { lhs -= rhs; }, T{10} - T{1});
 }
 
 BOOST_AUTO_TEST_CASE_TEMPLATE(image_elementwise_minus_test_large_dimensions, T, test_types)
 {
-    std::size_t size_x = 18446744073709551615;       //  Test images with very large dimensions (std::numeric_limits<std::size_t>::max()).
-    std::size_t size_y = 18446744073709551615;       //  Test images with very large dimensions (std::numeric_limits<std::size_t>::max()).
-    T initVal = 10;
-    T difference = 1;
-    auto test = TinyDIP::Image<T>(size_x, size_y, initVal);
-    test -= TinyDIP::Image<T>(size_x, size_y, difference);
-    BOOST_TEST(test == TinyDIP::Image<T>(size_x, size_y, initVal - difference));
+    verify_image_inplace_op<T>(kMaxTestDim, kMaxTestDim, T{10}, T{1}, [](auto& lhs, const auto& rhs) { lhs -= rhs; }, T{10} - T{1});
 }
 
 BOOST_AUTO_TEST_CASE_TEMPLATE(image_elementwise_multiplies_test, T, test_types)
 {
-    std::size_t size_x = 10;
-    std::size_t size_y = 10;
-    T initVal = 10;
-    T multiplier = 2;
-    auto test = TinyDIP::Image<T>(size_x, size_y, initVal);
-    test *= TinyDIP::Image<T>(size_x, size_y, multiplier);
-    BOOST_TEST(test == TinyDIP::Image<T>(size_x, size_y, initVal * multiplier));
+    verify_image_inplace_op<T>(10, 10, T{10}, T{2}, [](auto& lhs, const auto& rhs) { lhs *= rhs; }, T{10} * T{2});
 }
 
 BOOST_AUTO_TEST_CASE_TEMPLATE(image_elementwise_multiplies_test_zero_dimensions, T, test_types)
 {
-    std::size_t size_x = 0;                         //  Test images with both of the dimensions having size zero.
-    std::size_t size_y = 0;                         //  Test images with both of the dimensions having size zero.
-    T initVal = 10;
-    T multiplier = 2;
-    auto test = TinyDIP::Image<T>(size_x, size_y, initVal);
-    test *= TinyDIP::Image<T>(size_x, size_y, multiplier);
-    BOOST_TEST(test == TinyDIP::Image<T>(size_x, size_y, initVal * multiplier));
+    verify_image_inplace_op<T>(0, 0, T{10}, T{2}, [](auto& lhs, const auto& rhs) { lhs *= rhs; }, T{10} * T{2});
 }
 
 BOOST_AUTO_TEST_CASE_TEMPLATE(image_elementwise_multiplies_test_large_dimensions, T, test_types)
 {
-    std::size_t size_x = 18446744073709551615;       //  Test images with very large dimensions (std::numeric_limits<std::size_t>::max()).
-    std::size_t size_y = 18446744073709551615;       //  Test images with very large dimensions (std::numeric_limits<std::size_t>::max()).
-    T initVal = 10;
-    T multiplier = 2;
-    auto test = TinyDIP::Image<T>(size_x, size_y, initVal);
-    test *= TinyDIP::Image<T>(size_x, size_y, multiplier);
-    BOOST_TEST(test == TinyDIP::Image<T>(size_x, size_y, initVal * multiplier));
+    verify_image_inplace_op<T>(kMaxTestDim, kMaxTestDim, T{10}, T{2}, [](auto& lhs, const auto& rhs) { lhs *= rhs; }, T{10} * T{2});
 }
 
 BOOST_AUTO_TEST_CASE_TEMPLATE(image_elementwise_divides_test, T, test_types)
 {
-    std::size_t size_x = 10;
-    std::size_t size_y = 10;
-    T initVal = 10;
-    T divider = 2;
-    auto test = TinyDIP::Image<T>(size_x, size_y, initVal);
-    test /= TinyDIP::Image<T>(size_x, size_y, divider);
-    BOOST_TEST(test == TinyDIP::Image<T>(size_x, size_y, initVal / divider));
+    verify_image_inplace_op<T>(10, 10, T{10}, T{2}, [](auto& lhs, const auto& rhs) { lhs /= rhs; }, T{10} / T{2});
 }
 
 BOOST_AUTO_TEST_CASE_TEMPLATE(image_elementwise_divides_test_zero_dimensions, T, test_types)
 {
-    std::size_t size_x = 0;                         //  Test images with both of the dimensions having size zero.
-    std::size_t size_y = 0;                         //  Test images with both of the dimensions having size zero.
-    T initVal = 10;
-    T divider = 2;
-    auto test = TinyDIP::Image<T>(size_x, size_y, initVal);
-    test /= TinyDIP::Image<T>(size_x, size_y, divider);
-    BOOST_TEST(test == TinyDIP::Image<T>(size_x, size_y, initVal / divider));
+    verify_image_inplace_op<T>(0, 0, T{10}, T{2}, [](auto& lhs, const auto& rhs) { lhs /= rhs; }, T{10} / T{2});
 }
 
 BOOST_AUTO_TEST_CASE_TEMPLATE(image_elementwise_divides_test_large_dimensions, T, test_types)
 {
-    std::size_t size_x = 18446744073709551615;       //  Test images with very large dimensions (std::numeric_limits<std::size_t>::max()).
-    std::size_t size_y = 18446744073709551615;       //  Test images with very large dimensions (std::numeric_limits<std::size_t>::max()).
-    T initVal = 10;
-    T divider = 2;
-    auto test = TinyDIP::Image<T>(size_x, size_y, initVal);
-    test /= TinyDIP::Image<T>(size_x, size_y, divider);
-    BOOST_TEST(test == TinyDIP::Image<T>(size_x, size_y, initVal / divider));
+    verify_image_inplace_op<T>(kMaxTestDim, kMaxTestDim, T{10}, T{2}, [](auto& lhs, const auto& rhs) { lhs /= rhs; }, T{10} / T{2});
 }
-/*
-BOOST_AUTO_TEST_CASE_TEMPLATE(image_elementwise_divides_zero_test, T, test_types)
-{
-    std::size_t size_x = 10;
-    std::size_t size_y = 10;
-    T initVal = 10;
-    T divider = 0;
-    auto test = TinyDIP::Image<T>(size_x, size_y, initVal);
-    test /= TinyDIP::Image<T>(size_x, size_y, divider);
-    BOOST_TEST(test == TinyDIP::Image<T>(size_x, size_y, initVal / divider));       //  dividing by zero test
-}
-*/
 #endif
 
 void difference_and_enhancement(std::string input_path1, std::string input_path2, double enhancement_times)
