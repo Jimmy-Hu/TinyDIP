@@ -1800,7 +1800,19 @@ namespace TinyDIP
         class BinaryOp1 = std::minus<T>,
         class BinaryOp2 = std::plus<T>
     >
-    requires(std::is_execution_policy_v<std::remove_cvref_t<ExecutionPolicy>>)
+    requires (
+        std::is_execution_policy_v<std::remove_cvref_t<ExecutionPolicy>> &&
+        std::ranges::sized_range<const Input1> &&
+        std::ranges::sized_range<const Input2> &&
+        std::copy_constructible<T> &&
+        std::invocable<const BinaryOp1&, std::ranges::range_reference_t<const Input1>, std::ranges::range_reference_t<const Input2>> &&
+        std::invocable<
+            const BinaryOp2&,
+            const T&,
+            std::invoke_result_t<const BinaryOp1&, std::ranges::range_reference_t<const Input1>, std::ranges::range_reference_t<const Input2>>> &&
+        std::invocable<const BinaryOp2&, const T&, const T&> &&
+        std::convertible_to<std::invoke_result_t<const BinaryOp2&, const T&, const T&>, T>
+    )
     constexpr static auto two_input_map_reduce(
         ExecutionPolicy execution_policy,
         const Input1& input1,
@@ -1820,11 +1832,12 @@ namespace TinyDIP
                        });
         return std::reduce(
             execution_policy,
-            transformed.begin(), transformed.end(),
+            std::ranges::begin(transformed), std::ranges::end(transformed),
             init,
             binop2
         );
         #else
+        (void)execution_policy;
         T output = init;
         for (std::size_t i = 0; i < input1.size(); ++i)
         {
