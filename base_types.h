@@ -161,6 +161,13 @@ namespace TinyDIP
         }
 
         template<typename OStreamT, typename ElemRange>
+        requires (
+            std::derived_from<std::remove_cvref_t<OStreamT>, std::ostream> &&
+            requires(OStreamT& out, const ElemRange& elems, std::size_t i)
+            {
+                out << +elems[i];
+            }
+        )
         constexpr std::ostream& print_braced_n(OStreamT& out, const ElemRange& elems, const std::size_t count)
         {
             out << '{';
