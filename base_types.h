@@ -147,6 +147,13 @@ namespace TinyDIP
 
         #ifndef __POLYGEIST__
         template<typename OStreamT, typename ElemRange>
+        requires (
+            std::derived_from<std::remove_cvref_t<OStreamT>, std::ostream> &&
+            requires(OStreamT& out, const ElemRange& elems)
+            {
+                out << +elems[0] << +elems[1] << +elems[2];
+            }
+        )
         constexpr std::ostream& print_braced_3(OStreamT& out, const ElemRange& elems)
         {
             out << '{' << +elems[0] << ", " << +elems[1] << ", " << +elems[2] << '}';
