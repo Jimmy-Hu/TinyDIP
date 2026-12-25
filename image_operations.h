@@ -279,10 +279,18 @@ namespace TinyDIP
     }
 
     //  all_negative template function implementation
-    template<typename ElementT>
+    template<std::default_initializable ElementT>
+    requires ((!std::is_pointer_v<ElementT>) && std::predicate<std::less<>, const ElementT&, const ElementT&>)
     constexpr auto all_negative(const Image<ElementT>& input)
     {
-        return all_of(input, [](const auto& element) { return element < 0; });
+        if constexpr (std::unsigned_integral<std::remove_cv_t<ElementT>>)
+        {
+            return input.count() == 0;
+        }
+        else
+        {
+            return all_of(input, [](const ElementT& element) constexpr { return element < ElementT{}; });
+        }
     }
 
     //  all_non_positive template function implementation
