@@ -322,7 +322,10 @@ namespace TinyDIP
 
         #ifndef __POLYGEIST__
         template<typename OStreamT = std::ostream>
-        requires(std::derived_from<std::remove_cvref_t<OStreamT>, std::ostream>)
+        requires (
+            std::derived_from<std::remove_cvref_t<OStreamT>, std::ostream> &&
+            requires(OStreamT& out, const ElementT& e) { out << +e; }
+        )
         friend std::ostream& operator<<(OStreamT& out, const MultiChannel& _myStruct)
         {
             return base_types_detail::print_braced_n(out, _myStruct.channels, channel_count);
