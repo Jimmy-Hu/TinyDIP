@@ -7852,6 +7852,30 @@ namespace TinyDIP
         }
     }
 
+    /**
+     * SubpixelPoint2D struct template definition
+     * @brief Continuous floating-point 2D image coordinate preserving sub-pixel precision.
+     */
+    template<std::floating_point FloatingType = double>
+    struct SubpixelPoint2D
+    {
+        FloatingType x{};
+        FloatingType y{};
+
+        constexpr bool operator==(const SubpixelPoint2D&) const noexcept = default;
+
+        [[nodiscard]] constexpr operator Point<2>() const noexcept
+        {
+            const std::size_t rx = (x > FloatingType{})
+                ? static_cast<std::size_t>(x + static_cast<FloatingType>(0.5))
+                : std::size_t{ 0 };
+            const std::size_t ry = (y > FloatingType{})
+                ? static_cast<std::size_t>(y + static_cast<FloatingType>(0.5))
+                : std::size_t{ 0 };
+            return Point<2>{ rx, ry };
+        }
+    };
+
     namespace SIFT_impl {
         /*  is_it_extremum template function implementation
             input1, input2 and input3 are 3 * 3 images. If the center pixel (at location (1,1) ) of input2 is the largest / smallest one, 
