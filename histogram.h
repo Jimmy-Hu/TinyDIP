@@ -135,7 +135,7 @@ namespace TinyDIP
             else
             {
                 const auto& map_ref = std::get<map_type>(histogram);
-                if (auto search = map_ref.find(input); search != map_ref.end())
+                if (auto search = map_ref.find(input); search != std::ranges::cend(map_ref))
                 {
                     return search->second;
                 }
