@@ -8269,7 +8269,9 @@ namespace TinyDIP
         requires((std::floating_point<SigmaT> || std::integral<SigmaT>) and
                  ((std::same_as<ElementT, RGB>) || (std::same_as<ElementT, RGB_DOUBLE>) || (std::same_as<ElementT, HSV>) || (is_MultiChannel<ElementT>::value)) and
                  (!is_bool_data_v<ElementT>) and
-                 (!is_complex_data_v<ElementT>)
+                 (!is_complex_data_v<ElementT>) and
+                 (std::same_as<image_math_detail::unary_leaf_pixel_t<ElementT>, double> ||
+                  requires(const Image<ElementT>& img) { TinyDIP::im2double(img); })
         )
         static auto generate_octave(
             const Image<ElementT>& input,
@@ -8277,7 +8279,7 @@ namespace TinyDIP
             const SigmaT initial_sigma = 1.6,
             const double k = std::numbers::sqrt2_v<double>)
         {
-            using ScalarT = get_deep_scalar_t<ElementT>;
+            using ScalarT = image_math_detail::unary_leaf_pixel_t<ElementT>;
 
             // Elegantly elevate raw multi-channel structs directly to double-precision
             // to mathematically prevent apply_each plane-reconstruction mismatches!
@@ -8316,7 +8318,7 @@ namespace TinyDIP
                 for (int i = 0; i < static_cast<int>(number_of_scale_levels) - 1; ++i)
                 {
                     // Safely capture 'i' by value and the rest by reference to prevent race conditions
-                    octaves[i] = apply_each(input, [&, i](auto&& each_plane)
+                    octaves[static_cast<std::size_t>(i)] = apply_each(input, [&, i](auto&& each_plane)
                     {
                         const double sig1 = static_cast<double>(initial_sigma) * std::pow(k, static_cast<double>(i));
                         const double sig2 = static_cast<double>(initial_sigma) * std::pow(k, static_cast<double>(i + 1));
