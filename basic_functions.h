@@ -2419,38 +2419,7 @@ namespace TinyDIP
             return std::abs(std::forward<T>(element));
         }
     }
-
-    //  abs Template Function Implementation
-    template<typename T>
-    requires(is_MultiChannel<T>::value || arithmetic<T>)
-    [[nodiscard]] constexpr static auto abs(const T& input)
-    {
-        if constexpr (Multichannel<T>)
-        {
-            return apply_multichannel(input, [&](auto&& _input) {return abs(_input); });
-        }
-        else if constexpr (arithmetic<T>)
-        {
-            return generic_abs(input);
-        }
-    }
-
-    //  abs Template Function Implementation (the version with execution policy)
-    template<class ExecutionPolicy, typename T>
-    requires ((std::is_execution_policy_v<std::remove_cvref_t<ExecutionPolicy>>) and
-              (is_MultiChannel<T>::value || arithmetic<T>))
-    [[nodiscard]] constexpr static auto abs(ExecutionPolicy&& execution_policy, const T& input)
-    {
-        if constexpr (Multichannel<T>)
-        {
-            return apply_multichannel(std::forward<ExecutionPolicy>(execution_policy), input, [&](auto&& _input) {return abs(std::forward<ExecutionPolicy>(execution_policy), _input); });
-        }
-        else if constexpr (arithmetic<T>)
-        {
-            return generic_abs(input);
-        }
-    }
-
+    
     //  pow Template Function Implementation
     template<typename T, typename ExpT = double>
     [[nodiscard]] constexpr static auto pow(const T& input, const ExpT exp)
