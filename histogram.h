@@ -514,6 +514,107 @@ namespace TinyDIP
                 return zero_count;
             }
         }
+
+        //  abs member function implementation with execution policy
+        template<class ExecutionPolicy>
+        requires (std::is_execution_policy_v<std::remove_cvref_t<ExecutionPolicy>> and
+                  requires(const CountT& c) { TinyDIP::abs(c); })
+        [[nodiscard]] constexpr auto abs(ExecutionPolicy&& execution_policy) const
+        {
+            using OutCountT = std::remove_cvref_t<decltype(TinyDIP::abs(std::declval<const CountT&>()))>;
+            using PolicyT = std::remove_cvref_t<ExecutionPolicy>;
+            constexpr bool run_seq = std::same_as<PolicyT, std::execution::sequenced_policy> ||
+                                     std::same_as<PolicyT, std::execution::unsequenced_policy>;
+            if constexpr (is_unsigned_data_v<CountT> || std::same_as<CountT, bool>)
+            {
+                return *this;
+            }
+            else if constexpr (is_dense)
+            {
+                const auto& get_result = std::get<std::vector<CountT>>(histogram);
+                std::vector<OutCountT> output(get_result.size());
+                if (std::is_constant_evaluated() || run_seq || std::same_as<OutCountT, bool>)
+                {
+                    for (std::size_t i = 0; i < get_result.size(); ++i)
+                    {
+                        output[i] = TinyDIP::abs(get_result[i]);
+                    }
+                }
+                else
+                {
+                    std::transform(
+                        std::forward<ExecutionPolicy>(execution_policy),
+                        std::ranges::cbegin(get_result),
+                        std::ranges::cend(get_result),
+                        std::ranges::begin(output),
+                        [](const auto& val) { return TinyDIP::abs(val); }
+                    );
+                }
+                return Histogram<ElementT, OutCountT>{ std::move(output) };
+            }
+            else
+            {
+                const auto& get_result = std::get<map_type>(histogram);
+                if constexpr (std::same_as<OutCountT, CountT>)
+                {
+                    map_type output = get_result;
+                    if (std::is_constant_evaluated() || run_seq)
+                    {
+                        for (auto& [key, value] : output)
+                        {
+                            value = TinyDIP::abs(value);
+                        }
+                    }
+                    else
+                    {
+                        std::for_each(
+                            std::forward<ExecutionPolicy>(execution_policy),
+                            std::ranges::begin(output),
+                            std::ranges::end(output),
+                            [](auto& kv) { kv.second = TinyDIP::abs(kv.second); }
+                        );
+                    }
+                    return Histogram<ElementT, OutCountT>{ std::move(output) };
+                }
+                else
+                {
+                    typename Histogram<ElementT, OutCountT>::map_type output;
+                    if (std::is_constant_evaluated() || run_seq)
+                    {
+                        for (const auto& [key, value] : get_result)
+                        {
+                            output.emplace_hint(std::ranges::end(output), key, TinyDIP::abs(value));
+                        }
+                        return Histogram<ElementT, OutCountT>{ std::move(output) };
+                    }
+                    for (const auto& [key, value] : get_result)
+                    {
+                        output.emplace_hint(std::ranges::end(output), key, OutCountT{});
+                    }
+                    std::vector<std::pair<const CountT*, OutCountT*>> ptr_pairs;
+                    ptr_pairs.reserve(get_result.size());
+                    auto src_it = std::ranges::cbegin(get_result);
+                    for (auto dst_it = std::ranges::begin(output); dst_it != std::ranges::end(output); ++dst_it, ++src_it)
+                    {
+                        ptr_pairs.emplace_back(&(src_it->second), &(dst_it->second));
+                    }
+                    std::for_each(
+                        std::forward<ExecutionPolicy>(execution_policy),
+                        std::ranges::begin(ptr_pairs),
+                        std::ranges::end(ptr_pairs),
+                        [](const auto& p) { *(p.second) = TinyDIP::abs(*(p.first)); }
+                    );
+                    return Histogram<ElementT, OutCountT>{ std::move(output) };
+                }
+            }
+        }
+
+        //  abs member function implementation without execution policy (delegates to seq)
+        [[nodiscard]] constexpr auto abs() const
+        requires requires(const CountT& c) { TinyDIP::abs(c); }
+        {
+            return abs(std::execution::seq);
+        }
     };
 
     template <typename T>
