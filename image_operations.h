@@ -7682,6 +7682,8 @@ namespace TinyDIP
         return output_image;
     }
 
+
+
     //  sin template function implementation
     template<typename ElementT = double>
     constexpr static auto sin(const Image<ElementT>& input)
@@ -8865,10 +8867,31 @@ namespace TinyDIP
             }
         };
 
-        // Concept to constrain the Scorer template parameter
-        template<typename T, typename FloatingType>
-        concept IsRobustScorer = std::same_as<T, RansacScorer<FloatingType>> ||
-                                 std::same_as<T, MsacScorer<FloatingType>>;
+        template<std::floating_point FloatingType, typename P1, typename P2>
+        requires (homography_point_detail::is_2d_point_like_v<P1> &&
+                  homography_point_detail::is_2d_point_like_v<P2>)
+        [[nodiscard]] constexpr bool try_compute_reprojection_error_sq(
+            const linalg::Matrix<FloatingType>& H,
+            const P1& p1,
+            const P2& p2,
+            FloatingType& out_dist_sq
+        ) noexcept
+        {
+            const auto c1 = homography_point_detail::extract_xy<FloatingType>(p1);
+            const auto c2 = homography_point_detail::extract_xy<FloatingType>(p2);
+
+            const FloatingType w = H.at(2, 0) * c1.x + H.at(2, 1) * c1.y + H.at(2, 2);
+            if (TinyDIP::abs(w) < std::numeric_limits<FloatingType>::epsilon())
+            {
+                return false;
+            }
+            const FloatingType x_proj = (H.at(0, 0) * c1.x + H.at(0, 1) * c1.y + H.at(0, 2)) / w;
+            const FloatingType y_proj = (H.at(1, 0) * c1.x + H.at(1, 1) * c1.y + H.at(1, 2)) / w;
+            const FloatingType dx = x_proj - c2.x;
+            const FloatingType dy = y_proj - c2.y;
+            out_dist_sq = dx * dx + dy * dy;
+            return true;
+        }
         
         /**
 		 * find_homography_robust_impl template function implementation
@@ -8877,17 +8900,25 @@ namespace TinyDIP
          */
         template<
             std::floating_point FloatingType,
-            IsRobustScorer<FloatingType> Scorer,
-            std::ranges::input_range RangeType,
+            typename Scorer,
+            std::ranges::random_access_range RangeType1,
             class URBG,
-            std::ranges::input_range RangeTypeForMatches = std::vector<std::pair<std::size_t, std::size_t>>
+            std::ranges::random_access_range RangeTypeForMatches = std::vector<std::pair<std::size_t, std::size_t>>,
+            std::ranges::random_access_range RangeType2 = RangeType1
         >
-        requires(std::uniform_random_bit_generator<std::remove_reference_t<URBG>> and
-                 std::same_as<std::ranges::range_value_t<RangeType>, Point<2>> and
-                 std::same_as<std::ranges::range_value_t<RangeTypeForMatches>, std::pair<std::size_t, std::size_t>>)
+        requires(std::invocable<const Scorer&, FloatingType, FloatingType> and
+                 std::convertible_to<std::invoke_result_t<const Scorer&, FloatingType, FloatingType>, FloatingType> and
+                 std::uniform_random_bit_generator<std::remove_reference_t<URBG>> and
+                 std::ranges::sized_range<RangeTypeForMatches> and
+                 homography_point_detail::is_2d_point_like_v<std::ranges::range_value_t<RangeType1>> and
+                 homography_point_detail::is_2d_point_like_v<std::ranges::range_value_t<RangeType2>> and
+                 requires(const std::ranges::range_value_t<RangeTypeForMatches>& m) {
+                     { m.first } -> std::convertible_to<std::size_t>;
+                     { m.second } -> std::convertible_to<std::size_t>;
+                 })
         auto find_homography_robust_impl(
-            const RangeType& keypoints1,
-            const RangeType& keypoints2,
+            const RangeType1& keypoints1,
+            const RangeType2& keypoints2,
             const RangeTypeForMatches& matches,
             URBG& rng,
             const int iterations,
@@ -8897,16 +8928,21 @@ namespace TinyDIP
             linalg::Matrix<FloatingType> best_H(3, 3);
             FloatingType min_cost = std::numeric_limits<FloatingType>::max();
 
-            std::uniform_int_distribution<std::size_t> dist(0, matches.size() - 1);
+            if (matches.size() < 4)
+            {
+                return linalg::Matrix<FloatingType>();
+            }
 
+            std::uniform_int_distribution<std::size_t> dist(0, matches.size() - 1);
             const FloatingType threshold_sq = inlier_threshold * inlier_threshold;
 
             for (int i = 0; i < iterations; ++i)
             {
-                std::vector<std::pair<Point<2>, Point<2>>> sample_points;
-                if (matches.size() < 4) continue;
+                std::vector<std::pair<SubpixelPoint2D<FloatingType>, SubpixelPoint2D<FloatingType>>> sample_points;
+                sample_points.reserve(4);
                 
                 std::vector<std::size_t> indices;
+                indices.reserve(4);
                 while (indices.size() < 4)
                 {
                     std::size_t rand_idx = dist(rng);
@@ -8918,7 +8954,10 @@ namespace TinyDIP
 
                 for (const auto& idx : indices)
                 {
-                    sample_points.emplace_back(keypoints1[matches[idx].first], keypoints2[matches[idx].second]);
+                    sample_points.emplace_back(
+                        homography_point_detail::extract_xy<FloatingType>(keypoints1[matches[idx].first]),
+                        homography_point_detail::extract_xy<FloatingType>(keypoints2[matches[idx].second])
+                    );
                 }
                 
                 linalg::Matrix<FloatingType> H_candidate(3, 3);
@@ -8932,28 +8971,9 @@ namespace TinyDIP
                 {
                     const auto& p1 = keypoints1[match.first];
                     const auto& p2 = keypoints2[match.second];
-                    
-                    const FloatingType p1x = static_cast<FloatingType>(p1.p[0]);
-                    const FloatingType p1y = static_cast<FloatingType>(p1.p[1]);
-                    const FloatingType p2x = static_cast<FloatingType>(p2.p[0]);
-                    const FloatingType p2y = static_cast<FloatingType>(p2.p[1]);
-
-                    FloatingType w = H_candidate.at(2, 0) * p1x + H_candidate.at(2, 1) * p1y + H_candidate.at(2, 2);
-                    
-                    FloatingType dist_sq;
-                    if (std::abs(w) < std::numeric_limits<FloatingType>::epsilon()) 
-                    {
-                        dist_sq = threshold_sq; // Treat as outlier if projection fails
-                    }
-                    else
-                    {
-                        FloatingType x_proj = (H_candidate.at(0, 0) * p1x + H_candidate.at(0, 1) * p1y + H_candidate.at(0, 2)) / w;
-                        FloatingType y_proj = (H_candidate.at(1, 0) * p1x + H_candidate.at(1, 1) * p1y + H_candidate.at(1, 2)) / w;
-                        FloatingType dx = x_proj - p2x;
-                        FloatingType dy = y_proj - p2y;
-                        dist_sq = dx * dx + dy * dy;
-                    }
-                    current_cost += scorer(dist_sq, threshold_sq);
+                    FloatingType dist_sq = threshold_sq;
+                    (void)try_compute_reprojection_error_sq(H_candidate, p1, p2, dist_sq);
+                    current_cost += std::invoke(scorer, dist_sq, threshold_sq);
                 }
 
                 if (current_cost < min_cost)
