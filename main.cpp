@@ -155,6 +155,7 @@ namespace handlers
 {
     //  info template function implementation
     template <
+        string_token_range RangeT = std::span<const std::string_view>,
         typename ImageLoaderFun = MetaImageIO::Loader,
         typename OStreamT = std::ostream
     >
@@ -162,7 +163,7 @@ namespace handlers
              std::derived_from<std::remove_cvref_t<OStreamT>, std::ostream>)
     constexpr void info(
         Workspace& workspace,
-        std::span<const std::string_view> args,
+        const RangeT& args,
         OStreamT& os = std::cout,
         ImageLoaderFun&& image_loader_fun = ImageLoaderFun{})
     {
@@ -172,7 +173,7 @@ namespace handlers
             return;
         }
 
-        const std::string_view input_arg = args[0];
+        const std::string_view input_arg(*std::ranges::begin(args));
 
         // Polymorphic lambda to cleanly print dimensions dynamically independent of image type
         auto process_info = [&]<typename ImageType>(const ImageType& img)
