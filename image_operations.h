@@ -2379,6 +2379,93 @@ namespace TinyDIP
                 );
             }
         }
+
+        template<
+            std::size_t unwrap_level = 1,
+            typename ExecutionPolicy,
+            std::ranges::random_access_range OutRange,
+            std::copy_constructible PixelOp = DefaultPixelwiseSumOp<>,
+            std::ranges::random_access_range FirstRange,
+            std::ranges::random_access_range... RestRanges
+        >
+        requires (
+            std::is_execution_policy_v<std::remove_cvref_t<ExecutionPolicy>> and
+            std::ranges::sized_range<OutRange> and
+            std::ranges::sized_range<FirstRange> and
+            (std::ranges::sized_range<RestRanges> and ...) and
+            valid_pixelwise_op<
+                unwrap_level,
+                PixelOp,
+                std::remove_cvref_t<std::ranges::range_value_t<FirstRange>>,
+                std::remove_cvref_t<std::ranges::range_value_t<RestRanges>>...
+            >
+        )
+        void pixelwise_transform_exec_policy_impl(
+            ExecutionPolicy&& policy,
+            OutRange& out_range,
+            const PixelOp& op,
+            const FirstRange& first_range,
+            const RestRanges&... rest_ranges
+        )
+        {
+            if constexpr (sizeof...(RestRanges) == 0)
+            {
+                std::transform(
+                    std::forward<ExecutionPolicy>(policy),
+                    std::ranges::cbegin(first_range),
+                    std::ranges::cend(first_range),
+                    std::ranges::begin(out_range),
+                    [&op](const auto& px)
+                    {
+                        return recursive_transform<unwrap_level - 1>(op, px);
+                    }
+                );
+            }
+            else if constexpr (sizeof...(RestRanges) == 1)
+            {
+                const auto& second_range = (rest_ranges, ...);
+                std::transform(
+                    std::forward<ExecutionPolicy>(policy),
+                    std::ranges::cbegin(first_range),
+                    std::ranges::cend(first_range),
+                    std::ranges::cbegin(second_range),
+                    std::ranges::begin(out_range),
+                    [&op](const auto& px1, const auto& px2)
+                    {
+                        return recursive_transform<unwrap_level - 1>(op, px1, px2);
+                    }
+                );
+            }
+            else if constexpr (std::ranges::contiguous_range<FirstRange>)
+            {
+                const auto* const base_ptr = std::ranges::data(first_range);
+                std::transform(
+                    std::forward<ExecutionPolicy>(policy),
+                    std::ranges::cbegin(first_range),
+                    std::ranges::cend(first_range),
+                    std::ranges::begin(out_range),
+                    [&op, base_ptr, &rest_ranges...](const auto& first_elem)
+                    {
+                        const auto idx =
+                            static_cast<std::size_t>(&first_elem - base_ptr);
+                        return recursive_transform<unwrap_level - 1>(
+                            op,
+                            first_elem,
+                            rest_ranges[idx]...
+                        );
+                    }
+                );
+            }
+            else
+            {
+                pixelwise_transform_omp_impl<unwrap_level>(
+                    out_range,
+                    op,
+                    first_range,
+                    rest_ranges...
+                );
+            }
+        }
     }
 
     //  pixelwise_transform template function implementation
