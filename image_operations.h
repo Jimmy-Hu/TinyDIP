@@ -8013,6 +8013,8 @@ namespace TinyDIP
 
         //  find_local_extrema template function implementation
         template<typename ElementT>
+        requires ((std::floating_point<ElementT> || std::integral<ElementT>) &&
+                  (!std::same_as<std::remove_cv_t<ElementT>, bool>))
         static auto find_local_extrema(
             const Image<ElementT>& input1,
             const Image<ElementT>& input2,
@@ -8024,89 +8026,52 @@ namespace TinyDIP
             const bool perform_keypoint_filtering = true
         )
         {
-            if (input1.getDimensionality() != 2)
+            if (input1.getDimensionality() != 2 || input2.getDimensionality() != 2 || input3.getDimensionality() != 2)
             {
                 throw std::runtime_error("Unsupported dimension!");
             }
-            if (input2.getDimensionality() != 2)
+            check_size_same(input1, input2, input3);
+            if (input1.getWidth() < 3 || input1.getHeight() < 3)
             {
-                throw std::runtime_error("Unsupported dimension!");
-            }
-            if (input3.getDimensionality() != 2)
-            {
-                throw std::runtime_error("Unsupported dimension!");
-            }
-            if (input1.getSize() != input2.getSize())
-            {
-                throw std::runtime_error("Size mismatched!");
-            }
-            if (input2.getSize() != input3.getSize())
-            {
-                throw std::runtime_error("Size mismatched!");
+                return std::vector<std::tuple<std::size_t, std::size_t, ElementT, ElementT>>{};
             }
 
             const int block_size = 3;
             std::vector<std::tuple<std::size_t, std::size_t, ElementT, ElementT>> output;
-            auto width = input1.getWidth() - 1;
-            auto height = input1.getHeight() - 1;
+            const auto width = input1.getWidth() - 1;
+            const auto height = input1.getHeight() - 1;
 
             #pragma omp parallel
             {
-                // Thread-local storage to avoid frequent locks
                 std::vector<std::tuple<std::size_t, std::size_t, ElementT, ElementT>> local_output;
 
-                #pragma omp for collapse(2) nowait
-                for (std::size_t y = 1; y < height; ++y)
+                #pragma omp for nowait
+                for (std::ptrdiff_t y_idx = 1; y_idx < static_cast<std::ptrdiff_t>(height); ++y_idx)
                 {
+                    const auto y = static_cast<std::size_t>(y_idx);
                     for (std::size_t x = 1; x < width; ++x)
                     {
-                        auto subimage1 = subimage(input1, block_size, block_size, x, y);
-                        auto subimage2 = subimage(input2, block_size, block_size, x, y);
-                        auto subimage3 = subimage(input3, block_size, block_size, x, y);
-
-                        if (perform_keypoint_filtering)
+                        if (!is_extremum_3d_at(input1, input2, input3, x, y, static_cast<double>(contrast_check_threshold)))
                         {
-                            if (is_it_extremum(subimage1, subimage2, subimage3, contrast_check_threshold) && 
-                                keypoint_filtering(subimage2, contrast_check_threshold, edge_response_threshold))
-                            {
-                                auto new_location = keypoint_refinement(subimage2, std::make_tuple(x, y));
-                                local_output.emplace_back(
-                                    std::make_tuple(
-                                        octave_index,
-                                        scale_index,
-                                        std::get<0>(new_location),
-                                        std::get<1>(new_location)
-                                    )
-                                );
-                            }
+                            continue;
                         }
-                        else
+                        const auto subimage2 = subimage(input2, block_size, block_size, x, y);
+                        if (!perform_keypoint_filtering || keypoint_filtering(subimage2, contrast_check_threshold, edge_response_threshold))
                         {
-                            if (is_it_extremum(subimage1, subimage2, subimage3, contrast_check_threshold))
-                            {
-                                auto new_location = keypoint_refinement(subimage2, std::make_tuple(x, y));
-                                local_output.emplace_back(
-                                    std::make_tuple(
-                                        octave_index,
-                                        scale_index,
-                                        std::get<0>(new_location),
-                                        std::get<1>(new_location)
-                                    )
-                                );
-                            }
+                            const auto new_location = keypoint_refinement(subimage2, std::make_tuple(x, y));
+                            local_output.emplace_back(
+                                octave_index,
+                                scale_index,
+                                std::get<0>(new_location),
+                                std::get<1>(new_location)
+                            );
                         }
                     }
                 }
 
-                // Merge thread-local outputs into the global output container safely
                 #pragma omp critical
                 {
-                    #ifdef __cpp_lib_containers_ranges
-                    output.append_range(local_output);
-                    #else
-                    output.insert(std::ranges::end(output), std::ranges::begin(local_output),
-                                  std::ranges::end(local_output));
-                    #endif
+                    append_keypoints_move(output, local_output);
                 }
             }
 
