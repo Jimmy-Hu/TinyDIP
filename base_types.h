@@ -304,6 +304,40 @@ namespace TinyDIP
         constexpr bool operator==(const YCbCr& other) const noexcept = default;
     };
 
+    //  YCoCg struct implementation (ITU-T H.273 MatrixCoefficients=8 dyadic transform;
+    //  for 8-bit RGB in [0, 255]: Y in [0, 255], Co in [-127.5, 127.5], Cg in [-127.5, 127.5])
+    struct YCoCg
+    {
+        double channels[3];
+
+        [[nodiscard]] constexpr YCoCg operator+(const YCoCg& input) const noexcept
+        {
+            return base_types_detail::apply_channel3_op<YCoCg, 3>(input, *this, std::plus<>{});
+        }
+
+        [[nodiscard]] constexpr YCoCg operator-(const YCoCg& input) const noexcept
+        {
+            return base_types_detail::apply_channel3_op<YCoCg, 3>(*this, input, std::minus<>{});
+        }
+
+        #ifndef __POLYGEIST__
+        template<typename OStreamT = std::ostream>
+        requires(std::derived_from<std::remove_cvref_t<OStreamT>, std::ostream>)
+        friend std::ostream& operator<<(OStreamT& out, const YCoCg& _myStruct)
+        {
+            return base_types_detail::print_braced_3(out, _myStruct.channels);
+        }
+        #endif
+
+        [[nodiscard]] constexpr bool operator<(const YCoCg& other) const noexcept
+        {
+            return std::tie(channels[0], channels[1], channels[2])
+                < std::tie(other.channels[0], other.channels[1], other.channels[2]);
+        }
+
+        constexpr bool operator==(const YCoCg& other) const noexcept = default;
+    };
+
     //  MultiChannel struct implementation
     template<class ElementT, std::size_t channel_count = 3>
     struct MultiChannel
