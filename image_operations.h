@@ -2469,32 +2469,82 @@ namespace TinyDIP
     }
 
     //  pixelwise_transform template function implementation
-    template<std::size_t unwrap_level = 1, class... Args>
-    requires(is_Image<Args>::value && ...)
-    constexpr static auto pixelwise_transform(auto op, const Args&... inputs)
+    template<std::size_t unwrap_level = 1, class FirstImg, class... RestImgs>
+    requires (is_Image<FirstImg>::value && (is_Image<RestImgs>::value && ...))
+    constexpr static auto pixelwise_transform(std::copy_constructible auto op, const FirstImg& first, const RestImgs&... rest)
+    requires (
+        (!std::is_execution_policy_v<std::remove_cvref_t<decltype(op)>>) &&
+        detail::valid_pixelwise_op<
+            unwrap_level,
+            std::remove_cvref_t<decltype(op)>,
+            extract_image_element_t<FirstImg>,
+            extract_image_element_t<RestImgs>...> &&
+        std::semiregular<
+            recursive_variadic_invoke_result_t<
+                unwrap_level - 1,
+                std::remove_cvref_t<decltype(op)>,
+                extract_image_element_t<FirstImg>,
+                extract_image_element_t<RestImgs>...>>
+    )
     {
         auto transformed_data = recursive_transform<unwrap_level>(
                 op,
-                inputs.getImageData()...);
+                first.getImageData(),
+                rest.getImageData()...);
         auto output = Image<recursive_unwrap_type_t<unwrap_level, decltype(transformed_data)>>(
             transformed_data,
-            first_of(inputs...).getSize());
+            first.getSize());
         return output;
     }
 
-    //  pixelwise_transform template function implementation
-    template<std::size_t unwrap_level = 1, class ExPo, class InputT>
-    requires (std::is_execution_policy_v<std::remove_cvref_t<ExPo>>)
-    constexpr static auto pixelwise_transform(ExPo&& execution_policy, auto op, const Image<InputT>& input1)
+    //  pixelwise_transform template function implementation (1..N Images with Execution Policy)
+    template<std::size_t unwrap_level = 1, class ExPo, class FirstImg, class... RestImgs>
+    requires(std::is_execution_policy_v<std::remove_cvref_t<ExPo>> &&
+             is_Image<FirstImg>::value &&
+             (is_Image<RestImgs>::value && ...))
+    constexpr static auto pixelwise_transform(ExPo&& execution_policy, std::copy_constructible auto op, const FirstImg& first, const RestImgs&... rest)
+    requires detail::valid_pixelwise_op<
+        unwrap_level,
+        std::remove_cvref_t<decltype(op)>,
+        extract_image_element_t<FirstImg>,
+        extract_image_element_t<RestImgs>...>
     {
-        auto transformed_data = recursive_transform<unwrap_level>(
-                                    std::forward<ExPo>(execution_policy),
-                                    op,
-                                    (input1.getImageData()));
-        auto output = Image<recursive_unwrap_type_t<unwrap_level, decltype(transformed_data)>>(
-            transformed_data,
-            input1.getSize());
-        return output;
+        check_size_same(first, rest...);
+        if (std::is_constant_evaluated())
+        {
+            return pixelwise_transform<unwrap_level>(op, first, rest...);
+        }
+
+        using SeqResultT = decltype(pixelwise_transform<unwrap_level>(op, first, rest...));
+        using OutElemT = extract_image_element_t<SeqResultT>;
+
+        if constexpr (sizeof...(RestImgs) == 0 && unwrap_level != 1)
+        {
+            auto transformed_data = recursive_transform<unwrap_level>(
+                std::forward<ExPo>(execution_policy),
+                op,
+                first.getImageData()
+            );
+            return Image<OutElemT>(std::move(transformed_data), first.getSize());
+        }
+        else if constexpr (std::same_as<OutElemT, bool> ||
+                           std::same_as<extract_image_element_t<FirstImg>, bool> ||
+                           (std::same_as<extract_image_element_t<RestImgs>, bool> || ...))
+        {
+            return pixelwise_transform<unwrap_level>(op, first, rest...);
+        }
+        else
+        {
+            std::vector<OutElemT> out_data(first.count());
+            detail::pixelwise_transform_exec_policy_impl<unwrap_level>(
+                std::forward<ExPo>(execution_policy),
+                out_data,
+                op,
+                first.getImageData(),
+                rest.getImageData()...
+            );
+            return Image<OutElemT>(std::move(out_data), first.getSize());
+        }
     }
 
     //  rgb2hsv template function implementation
