@@ -360,27 +360,40 @@ namespace handlers
         }
     }
 
+    //  remove template function implementation
+    template <
+        string_token_range RangeT = std::span<const std::string_view>,
+        typename OStreamT = std::ostream
+    >
+    requires(std::derived_from<std::remove_cvref_t<OStreamT>, std::ostream>)
     void remove(
         Workspace& workspace,
-        std::span<const std::string_view> args,
-        std::ostream& os = std::cout)
+        const RangeT& args,
+        OStreamT& os = std::cout)
     {
-        if (std::ranges::empty(args))
+        auto it = std::ranges::begin(args);
+        const auto end = std::ranges::end(args);
+        if (it == end)
         {
-            os << "Usage: remove <$var1> [$var2] ... OR remove all\n";
+            print_command_usage(os, "remove");
             return;
         }
 
-        if (std::ranges::size(args) == 1 && std::string_view(args[0]) == "all")
+        if (std::string_view(*it) == "all")
         {
-            workspace.clear();
-            os << "Removed all memory variables. Workspace is now empty.\n";
-            return;
+            ++it;
+            if (it == end)
+            {
+                workspace.clear();
+                os << "Removed all memory variables. Workspace is now empty.\n";
+                return;
+            }
+            os << "Error: Argument must be a memory variable starting with '$' or 'all'. Skipped all.\n";
         }
 
-        for (const auto& arg : args)
+        for (; it != end; ++it)
         {
-            const std::string_view var_arg = arg;
+            const std::string_view var_arg(*it);
             if (!var_arg.starts_with('$'))
             {
                 os << "Error: Argument must be a memory variable starting with '$' or 'all'. Skipped " << var_arg << ".\n";
