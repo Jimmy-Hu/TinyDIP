@@ -533,6 +533,14 @@ namespace TinyDIP
     template <typename T>
     inline constexpr bool is_Histogram_v = is_Histogram<std::remove_cvref_t<T>>::value;
 
+    //  abs template function implementation for Histogram
+    template<class ElementT, class CountT>
+    requires (histogram_element<ElementT> and requires(const CountT& c) { TinyDIP::abs(c); })
+    [[nodiscard]] constexpr auto abs(const Histogram<ElementT, CountT>& input)
+    {
+        return input.abs();
+    }
+
 }
 
 #endif
