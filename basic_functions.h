@@ -2545,6 +2545,11 @@ namespace TinyDIP
         };
     }
 
+    template<typename T> requires math_detail::is_math_applicable_v<T, math_detail::AbsLeaf>
+    [[nodiscard]] constexpr static auto abs(const T& input) { return math_detail::apply_math_op(input, math_detail::AbsLeaf{}); }
+    template<class ExecutionPolicy, typename T> requires(std::is_execution_policy_v<std::remove_cvref_t<ExecutionPolicy>> && math_detail::is_math_applicable_v<T, math_detail::AbsLeaf>)
+    [[nodiscard]] constexpr static auto abs(ExecutionPolicy&& execution_policy, const T& input) { return math_detail::apply_math_op(std::forward<ExecutionPolicy>(execution_policy), input, math_detail::AbsLeaf{}); }
+
     //  pow Template Function Implementation
     template<typename T, typename ExpT = double>
     [[nodiscard]] constexpr static auto pow(const T& input, const ExpT exp)
