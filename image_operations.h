@@ -8862,72 +8862,137 @@ namespace TinyDIP
 
     /**
      * compute_homography template function implementation
-     * @brief Computes the homography matrix from 4 or more point correspondences using the SVD-based Direct Linear Transform (DLT) algorithm.
-     * This involves solving the system of linear equations Ah = 0.
-     * Reference: https://engineering.purdue.edu/kak/courses-i-teach/ECE661.08/solution/hw5_s1.pdf
+     * @brief Computes the homography matrix from 4 or more point correspondences using Hartley-normalized
+     *        Direct Linear Transform (DLT) solved via Ah = 0. Supports both integer Point<2> and sub-pixel points.
+     * Reference: Hartley, "In Defense of the Eight-Point Algorithm", IEEE TPAMI 1997.
      */
-    template<std::ranges::range PointRange, std::floating_point FloatingType = double>
-    requires(std::same_as<std::ranges::range_value_t<PointRange>, std::pair<Point<2>, Point<2>>>)
+    template<std::ranges::random_access_range PointRange, std::floating_point FloatingType = double>
+    requires(std::ranges::sized_range<PointRange> &&
+             homography_point_detail::is_point_pair_v<std::ranges::range_value_t<PointRange>>)
     bool compute_homography(
         const PointRange& points,
         linalg::Matrix<FloatingType>& H
     )
     {
-        if (points.size() < 4)
+        const std::size_t n = points.size();
+        if (n < 4)
         {
             return false;
         }
 
-        linalg::Matrix<FloatingType> A(2 * points.size(), 9);
-
-        for (std::size_t i = 0; i < points.size(); ++i)
+        // Hartley isotropic normalization: translate centroids to (0, 0) and scale mean radius to sqrt(2)
+        FloatingType cx1{}, cy1{}, cx2{}, cy2{};
+        for (std::size_t i = 0; i < n; ++i)
         {
-            const FloatingType x1 = static_cast<FloatingType>(points[i].first.p[0]);
-            const FloatingType y1 = static_cast<FloatingType>(points[i].first.p[1]);
-            const FloatingType x2 = static_cast<FloatingType>(points[i].second.p[0]);
-            const FloatingType y2 = static_cast<FloatingType>(points[i].second.p[1]);
-            
+            const auto p1 = homography_point_detail::extract_xy<FloatingType>(points[i].first);
+            const auto p2 = homography_point_detail::extract_xy<FloatingType>(points[i].second);
+            cx1 += p1.x;
+            cy1 += p1.y;
+            cx2 += p2.x;
+            cy2 += p2.y;
+        }
+        const FloatingType inv_n = static_cast<FloatingType>(1) / static_cast<FloatingType>(n);
+        cx1 *= inv_n;
+        cy1 *= inv_n;
+        cx2 *= inv_n;
+        cy2 *= inv_n;
+
+        FloatingType mean_d1{}, mean_d2{};
+        for (std::size_t i = 0; i < n; ++i)
+        {
+            const auto p1 = homography_point_detail::extract_xy<FloatingType>(points[i].first);
+            const auto p2 = homography_point_detail::extract_xy<FloatingType>(points[i].second);
+            mean_d1 += std::hypot(p1.x - cx1, p1.y - cy1);
+            mean_d2 += std::hypot(p2.x - cx2, p2.y - cy2);
+        }
+        mean_d1 *= inv_n;
+        mean_d2 *= inv_n;
+
+        if (mean_d1 <= static_cast<FloatingType>(1e-12) || mean_d2 <= static_cast<FloatingType>(1e-12))
+        {
+            return false;
+        }
+
+        const FloatingType sqrt2 = std::numbers::sqrt2_v<FloatingType>;
+        const FloatingType s1 = sqrt2 / mean_d1;
+        const FloatingType s2 = sqrt2 / mean_d2;
+
+        linalg::Matrix<FloatingType> A(2 * n, 9);
+        for (std::size_t i = 0; i < n; ++i)
+        {
+            const auto p1 = homography_point_detail::extract_xy<FloatingType>(points[i].first);
+            const auto p2 = homography_point_detail::extract_xy<FloatingType>(points[i].second);
+            const FloatingType x1 = (p1.x - cx1) * s1;
+            const FloatingType y1 = (p1.y - cy1) * s1;
+            const FloatingType x2 = (p2.x - cx2) * s2;
+            const FloatingType y2 = (p2.y - cy2) * s2;
+
             const std::size_t row1 = 2 * i;
             const std::size_t row2 = 2 * i + 1;
 
             A.at(row1, 0) = -x1;
             A.at(row1, 1) = -y1;
-            A.at(row1, 2) = -1;
-            A.at(row1, 3) = 0;
-            A.at(row1, 4) = 0;
-            A.at(row1, 5) = 0;
+            A.at(row1, 2) = static_cast<FloatingType>(-1);
+            A.at(row1, 3) = FloatingType{};
+            A.at(row1, 4) = FloatingType{};
+            A.at(row1, 5) = FloatingType{};
             A.at(row1, 6) = x2 * x1;
             A.at(row1, 7) = x2 * y1;
             A.at(row1, 8) = x2;
 
-            A.at(row2, 0) = 0;
-            A.at(row2, 1) = 0;
-            A.at(row2, 2) = 0;
+            A.at(row2, 0) = FloatingType{};
+            A.at(row2, 1) = FloatingType{};
+            A.at(row2, 2) = FloatingType{};
             A.at(row2, 3) = -x1;
             A.at(row2, 4) = -y1;
-            A.at(row2, 5) = -1;
+            A.at(row2, 5) = static_cast<FloatingType>(-1);
             A.at(row2, 6) = y2 * x1;
             A.at(row2, 7) = y2 * y1;
             A.at(row2, 8) = y2;
         }
 
-        std::vector<FloatingType> h = linalg::svd_solve_ah_zero(A);
+        const std::vector<FloatingType> h = linalg::svd_solve_ah_zero(A);
         if (h.empty() || h.size() != 9)
         {
             return false;
         }
 
-        H = linalg::Matrix<FloatingType>(3, 3);
-        const FloatingType scale = h[8];
+        linalg::Matrix<FloatingType> H_norm(3, 3);
+        for (std::size_t i = 0; i < 3; ++i)
+        {
+            for (std::size_t j = 0; j < 3; ++j)
+            {
+                H_norm.at(i, j) = h[i * 3 + j];
+            }
+        }
+
+        // Denormalize: H = T2^{-1} * H_norm * T1
+        linalg::Matrix<FloatingType> T1(3, 3);
+        T1.at(0, 0) = s1;
+        T1.at(1, 1) = s1;
+        T1.at(0, 2) = -s1 * cx1;
+        T1.at(1, 2) = -s1 * cy1;
+        T1.at(2, 2) = static_cast<FloatingType>(1);
+
+        const FloatingType inv_s2 = static_cast<FloatingType>(1) / s2;
+        linalg::Matrix<FloatingType> T2_inv(3, 3);
+        T2_inv.at(0, 0) = inv_s2;
+        T2_inv.at(1, 1) = inv_s2;
+        T2_inv.at(0, 2) = cx2;
+        T2_inv.at(1, 2) = cy2;
+        T2_inv.at(2, 2) = static_cast<FloatingType>(1);
+
+        H = linalg::multiply(T2_inv, linalg::multiply(H_norm, T1));
+        const FloatingType scale = H.at(2, 2);
         if (std::abs(scale) < std::numeric_limits<FloatingType>::epsilon())
         {
             return false;
         }
-        for(std::size_t i = 0; i < 3; ++i)
+        for (std::size_t i = 0; i < 3; ++i)
         {
-            for(std::size_t j = 0; j < 3; ++j)
+            for (std::size_t j = 0; j < 3; ++j)
             {
-                H.at(i, j) = h[i * 3 + j] / scale;
+                H.at(i, j) /= scale;
             }
         }
 
