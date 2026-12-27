@@ -7876,6 +7876,32 @@ namespace TinyDIP
         }
     };
 
+    /**
+     * Keypoint2D struct template definition
+     * @brief Sub-pixel scale- and orientation-aware 2D feature keypoint.
+     */
+    template<std::floating_point FloatingType = double>
+    struct Keypoint2D
+    {
+        FloatingType x{};
+        FloatingType y{};
+        FloatingType scale = static_cast<FloatingType>(1.6);
+        FloatingType orientation = FloatingType{};
+        FloatingType response = FloatingType{};
+        std::size_t octave = 0;
+        std::size_t scale_level = 0;
+
+        [[nodiscard]] constexpr SubpixelPoint2D<FloatingType> position() const noexcept
+        {
+            return SubpixelPoint2D<FloatingType>{ x, y };
+        }
+
+        [[nodiscard]] constexpr operator Point<2>() const noexcept
+        {
+            return static_cast<Point<2>>(position());
+        }
+    };
+
     namespace SIFT_impl {
         /*  is_it_extremum template function implementation
             input1, input2 and input3 are 3 * 3 images. If the center pixel (at location (1,1) ) of input2 is the largest / smallest one, 
