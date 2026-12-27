@@ -8087,6 +8087,23 @@ namespace TinyDIP
             ElementT det;
         };
 
+        template<typename ElementT>
+        requires ((std::floating_point<ElementT> || std::integral<ElementT>) &&
+                  (!std::same_as<std::remove_cv_t<ElementT>, bool>))
+        [[nodiscard]] constexpr Hessian2D<ElementT> compute_hessian_2d(const Image<ElementT>& input)
+        {
+            const ElementT center2 = 2.0 * input.at(std::size_t{ 1 }, std::size_t{ 1 });
+            const ElementT dxx = input.at(std::size_t{ 2 }, std::size_t{ 1 }) + input.at(std::size_t{ 0 }, std::size_t{ 1 }) - center2;
+            const ElementT dyy = input.at(std::size_t{ 1 }, std::size_t{ 2 }) + input.at(std::size_t{ 1 }, std::size_t{ 0 }) - center2;
+            const ElementT dxy = (
+                input.at(std::size_t{ 2 }, std::size_t{ 2 }) -
+                input.at(std::size_t{ 2 }, std::size_t{ 0 }) -
+                input.at(std::size_t{ 0 }, std::size_t{ 2 }) +
+                input.at(std::size_t{ 0 }, std::size_t{ 0 })
+            ) / 4.0;
+            return Hessian2D<ElementT>{ dxx, dyy, dxy, dxx * dyy - dxy * dxy };
+        }
+
         template<std::ranges::range ContainerT, std::ranges::input_range SourceRangeT>
         requires (std::movable<std::ranges::range_value_t<SourceRangeT>> &&
                   std::constructible_from<std::ranges::range_value_t<ContainerT>, std::ranges::range_rvalue_reference_t<SourceRangeT>> &&
