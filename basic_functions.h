@@ -1238,11 +1238,17 @@ namespace TinyDIP
     }
 
     template<class T, class Proj = std::identity, class F>
+    requires (
+        std::ranges::bidirectional_range<T> &&
+        std::move_constructible<F> &&
+        std::move_constructible<Proj> &&
+        requires(T& r, impl::recursive_for_each_state<F, Proj>& s) { impl::recursive_reverse_foreach_all(r, s); }
+    )
     constexpr auto recursive_reverse_foreach_all(T& inputRange, F f, Proj proj = {})
     {
         impl::recursive_for_each_state state(std::move(f), std::move(proj));
         impl::recursive_reverse_foreach_all(inputRange, state);
-        return std::make_pair(inputRange.end(), std::move(state.f));
+        return std::make_pair(std::ranges::end(inputRange), std::move(state.f));
     }
 
     //  recursive_fold_right_all template function implementation
