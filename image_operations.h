@@ -5056,6 +5056,71 @@ namespace TinyDIP
         return apply_each(input, [&](auto&& each_plane) { return idct2(each_plane); });
     }
 
+    namespace image_math_detail
+    {
+        template<typename T>
+        inline constexpr bool is_multichannel_pixel_v =
+            std::same_as<T, RGB> ||
+            std::same_as<T, RGB_DOUBLE> ||
+            std::same_as<T, HSV> ||
+            std::same_as<T, YCbCr> ||
+            std::same_as<T, YCoCg> ||
+            std::same_as<T, YCoCgR> ||
+            is_MultiChannel<T>::value;
+
+        template<typename T>
+        struct unary_leaf_pixel
+        {
+            using type = T;
+        };
+
+        template<typename T>
+        requires is_multichannel_pixel_v<T>
+        struct unary_leaf_pixel<T>
+            : unary_leaf_pixel<std::remove_cvref_t<decltype(std::declval<const T&>().channels[0])>>
+        {
+        };
+
+        template<typename T>
+        using unary_leaf_pixel_t = typename unary_leaf_pixel<T>::type;
+
+        template<typename ElementT, typename ScalarOp>
+        requires detail::valid_pixelwise_op<1, ScalarOp&, unary_leaf_pixel_t<ElementT>>
+        [[nodiscard]] constexpr auto apply_image_unary(const Image<ElementT>& input, ScalarOp&& op)
+        {
+            if constexpr (is_multichannel_pixel_v<ElementT>)
+            {
+                return apply_each(input, [&op](const auto& plane)
+                {
+                    return apply_image_unary(plane, op);
+                });
+            }
+            else
+            {
+                return pixelwise_transform(std::forward<ScalarOp>(op), input);
+            }
+        }
+
+        template<class ExecutionPolicy, typename ElementT, typename ScalarOp>
+        requires (std::is_execution_policy_v<std::remove_cvref_t<ExecutionPolicy>> &&
+                  detail::valid_pixelwise_op<1, ScalarOp&, unary_leaf_pixel_t<ElementT>>)
+        [[nodiscard]] constexpr auto apply_image_unary(ExecutionPolicy&& policy, const Image<ElementT>& input, ScalarOp&& op)
+        {
+            if constexpr (is_multichannel_pixel_v<ElementT>)
+            {
+                const auto& pol = policy;
+                return apply_each(input, [&pol, &op](const auto& plane)
+                {
+                    return apply_image_unary(pol, plane, op);
+                });
+            }
+            else
+            {
+                return pixelwise_transform(std::forward<ExecutionPolicy>(policy), std::forward<ScalarOp>(op), input);
+            }
+        }
+    }
+
     //  abs template function implementation
     template<class ElementT = double>
     constexpr static auto abs(const Image<ElementT>& input)
