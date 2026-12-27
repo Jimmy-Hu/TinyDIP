@@ -112,32 +112,16 @@ namespace TinyDIP
         {
         }
 
-        Histogram(const std::vector<CountT>& input)
-        {
-            histogram = input;
-        }
+        Histogram(const std::vector<CountT>& input) : histogram(input) {}
 
-        Histogram(std::vector<CountT>&& input)
-        {
-            histogram = std::move(input);
-        }
+        Histogram(std::vector<CountT>&& input) : histogram(std::move(input)) {}
 
-        //  Histogram constructor from Image
-        Histogram(const Image<ElementT>& input)
+        //  Histogram constructor from Image (Delegates initialization to default constructor)
+        Histogram(const Image<ElementT>& input) : Histogram()
         {
-            if constexpr (is_dense)
+            for (const auto& elem : input.getImageData())
             {
-                histogram.template emplace<std::vector<CountT>>(
-                    static_cast<std::size_t>(std::numeric_limits<ElementT>::max()) + 1, CountT{0});
-            }
-            else
-            {
-                histogram.template emplace<map_type>();
-            }
-            const auto& image_data = input.getImageData();
-            for (std::size_t i = 0; i < image_data.size(); ++i)
-            {
-                addCount(image_data[i]);
+                addCount(elem);
             }
         }
 
