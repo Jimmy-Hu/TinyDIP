@@ -2803,34 +2803,10 @@ namespace TinyDIP
         }
     }
 
-    //  asin Template Function Implementation
-    template<typename T>
-    [[nodiscard]] constexpr static auto asin(const T& input)
-    {
-        if constexpr (Multichannel<T>)
-        {
-            return apply_multichannel(input, [&](auto&& _input) {return asin(_input); });
-        }
-        else
-        {
-            return std::asin(input);
-        }
-    }
-
-    //  asin Template Function Implementation (the version with execution policy)
-    template<class ExecutionPolicy, typename T>
-    requires (std::is_execution_policy_v<std::remove_cvref_t<ExecutionPolicy>>)
-    [[nodiscard]] constexpr static auto asin(ExecutionPolicy&& execution_policy, const T& input)
-    {
-        if constexpr (Multichannel<T>)
-        {
-            return apply_multichannel(execution_policy, input, [&](auto&& _input) {return std::asin(_input); });
-        }
-        else
-        {
-            return std::asin(input);
-        }
-    }
+    template<typename T> requires math_detail::is_math_applicable_v<T, math_detail::AsinLeaf>
+    [[nodiscard]] constexpr static auto asin(const T& input) { return math_detail::apply_math_op(input, math_detail::AsinLeaf{}); }
+    template<class ExecutionPolicy, typename T> requires(std::is_execution_policy_v<std::remove_cvref_t<ExecutionPolicy>> && math_detail::is_math_applicable_v<T, math_detail::AsinLeaf>)
+    [[nodiscard]] constexpr static auto asin(ExecutionPolicy&& execution_policy, const T& input) { return math_detail::apply_math_op(std::forward<ExecutionPolicy>(execution_policy), input, math_detail::AsinLeaf{}); }
 
     //  acos Template Function Implementation
     template<typename T>
