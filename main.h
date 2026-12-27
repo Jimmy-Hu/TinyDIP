@@ -1797,7 +1797,16 @@ public:
         os << "Tip: Chain commands with '|' pipelines. (e.g. read file.bmp | bicubic_resize 512 512 | $out)\n";
     }
 
-    void execute(Workspace& workspace, const std::string& command_name, std::span<const std::string_view> args, std::ostream& os = std::cout) const
+    template <
+        string_token_range RangeT = std::span<const std::string_view>,
+        typename OStreamT = std::ostream
+    >
+    requires(std::derived_from<std::remove_cvref_t<OStreamT>, std::ostream>)
+    void execute(
+        Workspace& workspace,
+        const std::string_view command_name,
+        const RangeT& args,
+        OStreamT& os = std::cout) const
     {
         auto range = commands.equal_range(command_name);
         
@@ -1808,12 +1817,31 @@ public:
             return;
         }
 
+        std::vector<std::string_view> args_views_storage;
+        std::span<const std::string_view> args_span;
+        if constexpr (std::convertible_to<const RangeT&, std::span<const std::string_view>>)
+        {
+            args_span = std::span<const std::string_view>(args);
+        }
+        else
+        {
+            if constexpr (std::ranges::sized_range<RangeT>)
+            {
+                args_views_storage.reserve(std::ranges::size(args));
+            }
+            for (const auto& arg : args)
+            {
+                args_views_storage.emplace_back(arg);
+            }
+            args_span = std::span<const std::string_view>(args_views_storage);
+        }
+
         bool handled = false;
         for (auto it = range.first; it != range.second; ++it)
         {
             try
             {
-                it->second.handler(workspace, args, os);
+                it->second.handler(workspace, args_span, os);
                 handled = true;
                 break;
             }
