@@ -8769,6 +8769,79 @@ namespace TinyDIP
         return find_robust_matches(std::execution::seq, descriptors1, descriptors2, ratio_threshold);
     }
 
+    namespace homography_point_detail
+    {
+        template<typename P>
+        inline constexpr bool has_xy_members_v =
+            requires(const P& pt)
+            {
+                { pt.x } -> std::convertible_to<double>;
+                { pt.y } -> std::convertible_to<double>;
+            };
+
+        template<typename P>
+        inline constexpr bool is_2d_tuple_like_v =
+            (!has_xy_members_v<P>) &&
+            requires(const P& pt)
+            {
+                requires (std::tuple_size<std::remove_cvref_t<P>>::value == 2);
+                { std::get<0>(pt) } -> std::convertible_to<double>;
+                { std::get<1>(pt) } -> std::convertible_to<double>;
+            };
+
+        template<typename P>
+        inline constexpr bool is_2d_point_like_v =
+            has_xy_members_v<P> ||
+            std::same_as<std::remove_cvref_t<P>, Point<2>> ||
+            is_2d_tuple_like_v<P> ||
+            std::convertible_to<const P&, Point<2>>;
+
+        template<std::floating_point FloatingType, typename P>
+        requires is_2d_point_like_v<P>
+        [[nodiscard]] constexpr SubpixelPoint2D<FloatingType> extract_xy(const P& pt) noexcept
+        {
+            if constexpr (has_xy_members_v<P>)
+            {
+                return SubpixelPoint2D<FloatingType>{
+                    static_cast<FloatingType>(pt.x),
+                    static_cast<FloatingType>(pt.y)
+                };
+            }
+            else if constexpr (std::same_as<std::remove_cvref_t<P>, Point<2>>)
+            {
+                return SubpixelPoint2D<FloatingType>{
+                    static_cast<FloatingType>(pt.p[0]),
+                    static_cast<FloatingType>(pt.p[1])
+                };
+            }
+            else if constexpr (is_2d_tuple_like_v<P>)
+            {
+                return SubpixelPoint2D<FloatingType>{
+                    static_cast<FloatingType>(std::get<0>(pt)),
+                    static_cast<FloatingType>(std::get<1>(pt))
+                };
+            }
+            else
+            {
+                const Point<2> ip = static_cast<Point<2>>(pt);
+                return SubpixelPoint2D<FloatingType>{
+                    static_cast<FloatingType>(ip.p[0]),
+                    static_cast<FloatingType>(ip.p[1])
+                };
+            }
+        }
+
+        template<typename PairT>
+        inline constexpr bool is_point_pair_v =
+            requires(const PairT& pr)
+            {
+                pr.first;
+                pr.second;
+                requires is_2d_point_like_v<decltype(pr.first)>;
+                requires is_2d_point_like_v<decltype(pr.second)>;
+            };
+    }
+
     /**
      * compute_homography template function implementation
      * @brief Computes the homography matrix from 4 or more point correspondences using the SVD-based Direct Linear Transform (DLT) algorithm.
