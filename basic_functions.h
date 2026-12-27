@@ -446,7 +446,7 @@ namespace TinyDIP
     }
 
     template<std::integral T>
-    constexpr bool is_integer(T input)
+    constexpr bool is_integer(const T input)
     {
         return true;
     }
