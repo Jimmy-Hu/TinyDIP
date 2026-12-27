@@ -7910,6 +7910,8 @@ namespace TinyDIP
             Test [Updated]: https://godbolt.org/z/bsG96hEn9
         */
         template<typename ElementT>
+        requires ((std::floating_point<ElementT> || std::integral<ElementT>) &&
+                  (!std::same_as<std::remove_cv_t<ElementT>, bool>))
         constexpr static bool is_it_extremum(
             const Image<ElementT>& input1,
             const Image<ElementT>& input2,
@@ -7929,7 +7931,7 @@ namespace TinyDIP
             }
             auto center_pixel = input2.at(static_cast<std::size_t>(1), static_cast<std::size_t>(1));
             auto input2_img_data = input2.getImageData();
-            input2_img_data.erase(input2_img_data.begin() + 4);                         //  https://stackoverflow.com/a/875117/6667035
+            input2_img_data.erase(std::ranges::cbegin(input2_img_data) + 4);                         //  https://stackoverflow.com/a/875117/6667035
             if (abs(center_pixel) <= threshold)
             {
                 return false;
