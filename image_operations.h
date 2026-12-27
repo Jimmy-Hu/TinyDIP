@@ -7948,6 +7948,69 @@ namespace TinyDIP
             return false;
         }
 
+        // Allocation-free 3x3x3 scale-space extremum check at interior pixel (x, y)
+        template<typename ElementT>
+        requires ((std::floating_point<ElementT> || std::integral<ElementT>) &&
+                  (!std::same_as<std::remove_cv_t<ElementT>, bool>))
+        [[nodiscard]] constexpr static bool is_extremum_3d_at(
+            const Image<ElementT>& prev_img,
+            const Image<ElementT>& curr_img,
+            const Image<ElementT>& next_img,
+            const std::size_t x,
+            const std::size_t y,
+            const double threshold) noexcept
+        {
+            const ElementT c = curr_img.at_without_boundary_check(x, y);
+            if (std::abs(static_cast<double>(c)) <= threshold)
+            {
+                return false;
+            }
+
+            if (c > prev_img.at_without_boundary_check(x, y))
+            {
+                for (std::ptrdiff_t dy = -1; dy <= 1; ++dy)
+                {
+                    const std::size_t ny = static_cast<std::size_t>(static_cast<std::ptrdiff_t>(y) + dy);
+                    for (std::ptrdiff_t dx = -1; dx <= 1; ++dx)
+                    {
+                        const std::size_t nx = static_cast<std::size_t>(static_cast<std::ptrdiff_t>(x) + dx);
+                        if (!(c > prev_img.at_without_boundary_check(nx, ny)) ||
+                            !(c > next_img.at_without_boundary_check(nx, ny)))
+                        {
+                            return false;
+                        }
+                        if ((dx != 0 || dy != 0) && !(c > curr_img.at_without_boundary_check(nx, ny)))
+                        {
+                            return false;
+                        }
+                    }
+                }
+                return true;
+            }
+            else if (c < prev_img.at_without_boundary_check(x, y))
+            {
+                for (std::ptrdiff_t dy = -1; dy <= 1; ++dy)
+                {
+                    const std::size_t ny = static_cast<std::size_t>(static_cast<std::ptrdiff_t>(y) + dy);
+                    for (std::ptrdiff_t dx = -1; dx <= 1; ++dx)
+                    {
+                        const std::size_t nx = static_cast<std::size_t>(static_cast<std::ptrdiff_t>(x) + dx);
+                        if (!(c < prev_img.at_without_boundary_check(nx, ny)) ||
+                            !(c < next_img.at_without_boundary_check(nx, ny)))
+                        {
+                            return false;
+                        }
+                        if ((dx != 0 || dy != 0) && !(c < curr_img.at_without_boundary_check(nx, ny)))
+                        {
+                            return false;
+                        }
+                    }
+                }
+                return true;
+            }
+            return false;
+        }
+
         //  keypoint_refinement template function implementation
         //  refine the given keypoint's location using Taylor expansion
         template<typename ElementT = double>
