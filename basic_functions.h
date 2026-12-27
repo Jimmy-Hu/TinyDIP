@@ -2419,7 +2419,132 @@ namespace TinyDIP
             return std::abs(std::forward<T>(element));
         }
     }
-    
+
+    namespace math_detail
+    {
+        template<typename T, typename LeafOp>
+        struct is_math_applicable : std::bool_constant<std::invocable<const LeafOp&, const T&>> {};
+
+        template<Multichannel T, typename LeafOp>
+        struct is_math_applicable<T, LeafOp>
+            : is_math_applicable<std::remove_cvref_t<decltype(std::declval<const T&>().channels[0])>, LeafOp> {};
+
+        template<typename T, typename LeafOp>
+        inline constexpr bool is_math_applicable_v = is_math_applicable<std::remove_cvref_t<T>, LeafOp>::value;
+
+        template<typename T, typename LeafOp>
+        requires is_math_applicable_v<T, LeafOp>
+        [[nodiscard]] constexpr auto apply_math_op(const T& input, const LeafOp& leaf_op)
+        {
+            if constexpr (Multichannel<T>)
+            {
+                return apply_multichannel(input, [&](const auto& ch) { return apply_math_op(ch, leaf_op); });
+            }
+            else
+            {
+                return leaf_op(input);
+            }
+        }
+
+        template<class ExecutionPolicy, typename T, typename LeafOp>
+        requires(std::is_execution_policy_v<std::remove_cvref_t<ExecutionPolicy>> &&
+                 is_math_applicable_v<T, LeafOp>)
+        [[nodiscard]] constexpr auto apply_math_op(ExecutionPolicy&& execution_policy, const T& input, const LeafOp& leaf_op)
+        {
+            if constexpr (Multichannel<T>)
+            {
+                return apply_multichannel(
+                    execution_policy,
+                    input,
+                    [&](const auto& ch) { return apply_math_op(execution_policy, ch, leaf_op); }
+                );
+            }
+            else
+            {
+                return leaf_op(input);
+            }
+        }
+
+        struct AbsLeaf   { template<typename V> requires arithmetic<std::remove_cvref_t<V>> constexpr auto operator()(const V& v) const { return generic_abs(v); } };
+        struct SqrtLeaf  { template<typename V> requires requires(const V& v) { std::sqrt(v); }      constexpr auto operator()(const V& v) const { return std::sqrt(v); } };
+        struct CbrtLeaf  { template<typename V> requires requires(const V& v) { std::cbrt(v); }      constexpr auto operator()(const V& v) const { return std::cbrt(v); } };
+        struct SinLeaf   { template<typename V> requires requires(const V& v) { std::sin(v); }       constexpr auto operator()(const V& v) const { return std::sin(v); } };
+        struct CosLeaf   { template<typename V> requires requires(const V& v) { std::cos(v); }       constexpr auto operator()(const V& v) const { return std::cos(v); } };
+        struct TanLeaf   { template<typename V> requires requires(const V& v) { std::tan(v); }       constexpr auto operator()(const V& v) const { return std::tan(v); } };
+        template<typename BaseLeaf>
+        struct ReciprocalLeaf
+        {
+            template<typename V>
+            requires std::invocable<BaseLeaf, const V&>
+            constexpr auto operator()(const V& v) const
+            {
+                using ValT = std::remove_cvref_t<V>;
+                const auto denom = BaseLeaf{}(v);
+                if constexpr (is_complex<ValT>::value) { return static_cast<ValT>(1) / denom; }
+                else { return 1 / denom; }
+            }
+        };
+        using CotLeaf = ReciprocalLeaf<TanLeaf>;
+        using SecLeaf = ReciprocalLeaf<CosLeaf>;
+        using CscLeaf = ReciprocalLeaf<SinLeaf>;
+        struct AsinLeaf       { template<typename V> requires requires(const V& v) { std::asin(v); }       constexpr auto operator()(const V& v) const { return std::asin(v); } };
+        struct AcosLeaf       { template<typename V> requires requires(const V& v) { std::acos(v); }       constexpr auto operator()(const V& v) const { return std::acos(v); } };
+        struct AtanLeaf       { template<typename V> requires requires(const V& v) { std::atan(v); }       constexpr auto operator()(const V& v) const { return std::atan(v); } };
+        struct SinhLeaf       { template<typename V> requires requires(const V& v) { std::sinh(v); }       constexpr auto operator()(const V& v) const { return std::sinh(v); } };
+        struct CoshLeaf       { template<typename V> requires requires(const V& v) { std::cosh(v); }       constexpr auto operator()(const V& v) const { return std::cosh(v); } };
+        struct TanhLeaf       { template<typename V> requires requires(const V& v) { std::tanh(v); }       constexpr auto operator()(const V& v) const { return std::tanh(v); } };
+        struct AsinhLeaf      { template<typename V> requires requires(const V& v) { std::asinh(v); }      constexpr auto operator()(const V& v) const { return std::asinh(v); } };
+        struct AcoshLeaf      { template<typename V> requires requires(const V& v) { std::acosh(v); }      constexpr auto operator()(const V& v) const { return std::acosh(v); } };
+        struct AtanhLeaf      { template<typename V> requires requires(const V& v) { std::atanh(v); }      constexpr auto operator()(const V& v) const { return std::atanh(v); } };
+        struct ErfLeaf        { template<typename V> requires requires(const V& v) { std::erf(v); }        constexpr auto operator()(const V& v) const { return std::erf(v); } };
+        struct ErfcLeaf       { template<typename V> requires requires(const V& v) { std::erfc(v); }       constexpr auto operator()(const V& v) const { return std::erfc(v); } };
+        struct LgammaLeaf     { template<typename V> requires requires(const V& v) { std::lgamma(v); }     constexpr auto operator()(const V& v) const { return std::lgamma(v); } };
+        struct TgammaLeaf     { template<typename V> requires requires(const V& v) { std::tgamma(v); }     constexpr auto operator()(const V& v) const { return std::tgamma(v); } };
+        struct CeilLeaf       { template<typename V> requires requires(const V& v) { std::ceil(v); }       constexpr auto operator()(const V& v) const { return std::ceil(v); } };
+        struct FloorLeaf      { template<typename V> requires requires(const V& v) { std::floor(v); }      constexpr auto operator()(const V& v) const { return std::floor(v); } };
+        struct TruncLeaf      { template<typename V> requires requires(const V& v) { std::trunc(v); }      constexpr auto operator()(const V& v) const { return std::trunc(v); } };
+        struct NearbyintLeaf  { template<typename V> requires requires(const V& v) { std::nearbyint(v); }  constexpr auto operator()(const V& v) const { return std::nearbyint(v); } };
+        struct RintLeaf       { template<typename V> requires requires(const V& v) { std::rint(v); }       constexpr auto operator()(const V& v) const { return std::rint(v); } };
+        struct IlogbLeaf      { template<typename V> requires requires(const V& v) { std::ilogb(v); }      constexpr auto operator()(const V& v) const { return std::ilogb(v); } };
+        struct LogbLeaf       { template<typename V> requires requires(const V& v) { std::logb(v); }       constexpr auto operator()(const V& v) const { return std::logb(v); } };
+        struct FpclassifyLeaf { template<typename V> requires ((std::floating_point<std::remove_cvref_t<V>> || std::integral<std::remove_cvref_t<V>>) && requires(const V& v) { std::fpclassify(v); }) constexpr auto operator()(const V& v) const { return std::fpclassify(v); } };
+        struct IsfiniteLeaf   { template<typename V> requires ((std::floating_point<std::remove_cvref_t<V>> || std::integral<std::remove_cvref_t<V>>) && requires(const V& v) { std::isfinite(v); })   constexpr auto operator()(const V& v) const { return std::isfinite(v); } };
+        struct IsinfLeaf      { template<typename V> requires ((std::floating_point<std::remove_cvref_t<V>> || std::integral<std::remove_cvref_t<V>>) && requires(const V& v) { std::isinf(v); })      constexpr auto operator()(const V& v) const { return std::isinf(v); } };
+        struct IsnanLeaf      { template<typename V> requires ((std::floating_point<std::remove_cvref_t<V>> || std::integral<std::remove_cvref_t<V>>) && requires(const V& v) { std::isnan(v); })      constexpr auto operator()(const V& v) const { return std::isnan(v); } };
+        struct IsnormalLeaf   { template<typename V> requires ((std::floating_point<std::remove_cvref_t<V>> || std::integral<std::remove_cvref_t<V>>) && requires(const V& v) { std::isnormal(v); })   constexpr auto operator()(const V& v) const { return std::isnormal(v); } };
+        struct SignbitLeaf    { template<typename V> requires ((std::floating_point<std::remove_cvref_t<V>> || std::integral<std::remove_cvref_t<V>>) && requires(const V& v) { std::signbit(v); })    constexpr auto operator()(const V& v) const { return std::signbit(v); } };
+        struct ExpLeaf        { template<typename V> requires requires(const V& v) { std::exp(v); }        constexpr auto operator()(const V& v) const { return std::exp(v); } };
+        struct Exp2Leaf       { template<typename V> requires requires(const V& v) { std::exp2(v); }       constexpr auto operator()(const V& v) const { return std::exp2(v); } };
+        struct Expm1Leaf      { template<typename V> requires requires(const V& v) { std::expm1(v); }      constexpr auto operator()(const V& v) const { return std::expm1(v); } };
+        struct LogLeaf        { template<typename V> requires requires(const V& v) { std::log(v); }        constexpr auto operator()(const V& v) const { return std::log(v); } };
+        struct Log10Leaf      { template<typename V> requires requires(const V& v) { std::log10(v); }      constexpr auto operator()(const V& v) const { return std::log10(v); } };
+        struct Log1pLeaf      { template<typename V> requires requires(const V& v) { std::log1p(v); }      constexpr auto operator()(const V& v) const { return std::log1p(v); } };
+        struct Log2Leaf       { template<typename V> requires requires(const V& v) { std::log2(v); }       constexpr auto operator()(const V& v) const { return std::log2(v); } };
+        struct NegateLeaf
+        {
+            template<typename V>
+            requires (
+                (!std::same_as<std::remove_cvref_t<V>, bool>) &&
+                (!std::unsigned_integral<std::remove_cvref_t<V>>) &&
+                std::invocable<std::negate<>, const std::remove_cvref_t<V>&> &&
+                std::same_as<std::invoke_result_t<std::negate<>, const std::remove_cvref_t<V>&>, std::remove_cvref_t<V>>
+            )
+            constexpr auto operator()(const V& v) const
+            {
+                return -v;
+            }
+        };
+
+        template<typename ExpT>
+        struct PowLeaf
+        {
+            ExpT exp;
+            template<typename V>
+            requires requires(const V& v, const ExpT& e) { std::pow(v, e); }
+            constexpr auto operator()(const V& v) const { return std::pow(v, exp); }
+        };
+    }
+
     //  pow Template Function Implementation
     template<typename T, typename ExpT = double>
     [[nodiscard]] constexpr static auto pow(const T& input, const ExpT exp)
