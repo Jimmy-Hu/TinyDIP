@@ -8080,10 +8080,10 @@ namespace TinyDIP
 
         //  generate_octave template function implementation
         template<typename ElementT, typename SigmaT = double>
-        requires((std::floating_point<SigmaT> || std::integral<SigmaT>) and
-                 (!is_bool_data_v<ElementT>) and
-                 (!is_complex_data_v<ElementT>)
-        )
+        requires ((std::floating_point<ElementT> || std::integral<ElementT>) &&
+                  (!std::same_as<std::remove_cv_t<ElementT>, bool>) &&
+                  (std::floating_point<SigmaT> || std::integral<SigmaT>) &&
+                  (!std::same_as<std::remove_cv_t<SigmaT>, bool>))
         static auto generate_octave(
             const Image<ElementT>& input,
             std::size_t number_of_scale_levels = 5,
@@ -8098,9 +8098,10 @@ namespace TinyDIP
             }
             difference_of_gaussian_images.resize(number_of_scale_levels - 1);
             #pragma omp parallel for
-            for (int index = 0; index < number_of_scale_levels - 1; ++index)
+            for (int index = 0; index < static_cast<int>(number_of_scale_levels) - 1; ++index)
             {
-                difference_of_gaussian_images[index] = (difference_of_gaussian(input, initial_sigma * std::pow(k, index), initial_sigma * std::pow(k, index + 1)));
+                difference_of_gaussian_images[static_cast<std::size_t>(index)] =
+                    difference_of_gaussian(input, initial_sigma * std::pow(k, index), initial_sigma * std::pow(k, index + 1));
             }
             return difference_of_gaussian_images;
         }
