@@ -495,28 +495,23 @@ namespace TinyDIP
         // const operator[] Implementation
         const CountT& operator[](const ElementT& key) const
         {
+            static const CountT zero_count = CountT{0};
+            const auto& get_result = active_storage();
             if constexpr (is_dense)
             {
-                const auto& get_result = std::get<std::vector<CountT>>(histogram);
                 if (static_cast<std::size_t>(key) >= get_result.size())
                 {
-                    static const CountT zero_count = 0;
                     return zero_count;
                 }
                 return get_result[static_cast<std::size_t>(key)];
             }
             else
             {
-                const auto& get_result = std::get<map_type>(histogram);
-                if (auto it = get_result.find(key); it != get_result.end())
+                if (auto it = get_result.find(key); it != std::ranges::cend(get_result))
                 {
                     return it->second;
                 }
-                else
-                {
-                    static const CountT zero_count = 0;
-                    return zero_count;
-                }
+                return zero_count;
             }
         }
     };
