@@ -634,6 +634,16 @@ namespace TinyDIP
         return input.abs();
     }
 
+    //  abs template function implementation for Histogram (with Execution Policy)
+    template<class ExecutionPolicy, class ElementT, class CountT>
+    requires (std::is_execution_policy_v<std::remove_cvref_t<ExecutionPolicy>> and
+              histogram_element<ElementT> and
+              requires(const CountT& c) { TinyDIP::abs(c); })
+    [[nodiscard]] constexpr auto abs(ExecutionPolicy&& execution_policy, const Histogram<ElementT, CountT>& input)
+    {
+        return input.abs(std::forward<ExecutionPolicy>(execution_policy));
+    }
+
 }
 
 #endif
