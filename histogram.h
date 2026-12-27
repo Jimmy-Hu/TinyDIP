@@ -184,16 +184,13 @@ namespace TinyDIP
         {
             if constexpr (is_dense)
             {
-                auto& get_result = std::get<std::vector<CountT>>(histogram);
-                ++get_result[static_cast<std::size_t>(input)];
-                return *this;
+                ++active_storage()[static_cast<std::size_t>(input)];
             }
             else
             {
-                auto& get_result = std::get<map_type>(histogram);
-                ++get_result[input];
-                return *this;
+                ++active_storage()[input];
             }
+            return *this;
         }
 
         //  normalize Template Function Implementation with Execution Policy
