@@ -8011,6 +8011,25 @@ namespace TinyDIP
             return false;
         }
 
+        template<std::ranges::range ContainerT, std::ranges::input_range SourceRangeT>
+        requires (std::movable<std::ranges::range_value_t<SourceRangeT>> &&
+                  std::constructible_from<std::ranges::range_value_t<ContainerT>, std::ranges::range_rvalue_reference_t<SourceRangeT>> &&
+                  requires(ContainerT& dst, SourceRangeT& src) {
+                      dst.insert(std::ranges::end(dst), std::make_move_iterator(std::ranges::begin(src)), std::make_move_iterator(std::ranges::end(src)));
+                  })
+        void append_keypoints_move(ContainerT& dst, SourceRangeT& src)
+        {
+            #ifdef __cpp_lib_containers_ranges
+            dst.append_range(src | std::views::as_rvalue);
+            #else
+            dst.insert(
+                std::ranges::end(dst),
+                std::make_move_iterator(std::ranges::begin(src)),
+                std::make_move_iterator(std::ranges::end(src))
+            );
+            #endif
+        }
+
         //  keypoint_refinement template function implementation
         //  refine the given keypoint's location using Taylor expansion
         template<typename ElementT = double>
