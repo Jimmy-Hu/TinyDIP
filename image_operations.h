@@ -8011,6 +8011,17 @@ namespace TinyDIP
             return false;
         }
 
+        template<typename ElementT>
+        requires ((std::floating_point<ElementT> || std::integral<ElementT>) &&
+                  (!std::same_as<std::remove_cv_t<ElementT>, bool>))
+        struct Hessian2D
+        {
+            ElementT dxx;
+            ElementT dyy;
+            ElementT dxy;
+            ElementT det;
+        };
+
         template<std::ranges::range ContainerT, std::ranges::input_range SourceRangeT>
         requires (std::movable<std::ranges::range_value_t<SourceRangeT>> &&
                   std::constructible_from<std::ranges::range_value_t<ContainerT>, std::ranges::range_rvalue_reference_t<SourceRangeT>> &&
