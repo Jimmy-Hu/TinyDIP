@@ -1181,14 +1181,6 @@ int main(int argc, char* argv[])
         }
     );
 
-    // Register transform_container strictly after registry initialization to prevent circular reference cycles natively!
-    registry.register_command("transform_container", "Apply a CLI command dynamically to each element of a container sequentially or parallelly.", IndependentSchema, 
-        [&registry](Workspace& workspace, std::span<const std::string_view> args, std::ostream& os)
-        {
-            handlers::transform_container(workspace, args, registry, os);
-        }
-    );
-
     // Register the dynamic load_plugins command natively to allow on-the-fly module injections!
     registry.register_command("load_plugins", "Dynamically load plugin modules from a specified directory.", IndependentSchema, 
         [&registry, &active_plugins](Workspace& workspace, std::span<const std::string_view> args, std::ostream& os)
