@@ -1146,9 +1146,6 @@ int main(int argc, char* argv[])
                 handlers::save_workspace(workspace, args, os);
             }
         },
-        CommandBundle{"subimage", "Extract a sub-region from an image.", TransformerSchema,
-            handlers::subimage
-        },
         CommandBundle{"to_complex", "Convert an image or container to a complex number format.", TransformerSchema,
             handlers::to_complex
         },
