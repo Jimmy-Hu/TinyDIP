@@ -2688,34 +2688,10 @@ namespace TinyDIP
     template<class ExecutionPolicy, typename T> requires(std::is_execution_policy_v<std::remove_cvref_t<ExecutionPolicy>> && math_detail::is_math_applicable_v<T, math_detail::TanhLeaf>)
     [[nodiscard]] constexpr static auto tanh(ExecutionPolicy&& execution_policy, const T& input) { return math_detail::apply_math_op(std::forward<ExecutionPolicy>(execution_policy), input, math_detail::TanhLeaf{}); }
 
-    //  asinh Template Function Implementation
-    template<typename T>
-    [[nodiscard]] constexpr static auto asinh(const T& input)
-    {
-        if constexpr (Multichannel<T>)
-        {
-            return apply_multichannel(input, [&](auto&& _input) {return std::asinh(_input); });
-        }
-        else
-        {
-            return std::asinh(input);
-        }
-    }
-
-    //  asinh Template Function Implementation (the version with execution policy)
-    template<class ExecutionPolicy, typename T>
-    requires (std::is_execution_policy_v<std::remove_cvref_t<ExecutionPolicy>>)
-    [[nodiscard]] constexpr static auto asinh(ExecutionPolicy&& execution_policy, const T& input)
-    {
-        if constexpr (Multichannel<T>)
-        {
-            return apply_multichannel(execution_policy, input, [&](auto&& _input) {return std::asinh(_input); });
-        }
-        else
-        {
-            return std::asinh(input);
-        }
-    }
+    template<typename T> requires math_detail::is_math_applicable_v<T, math_detail::AsinhLeaf>
+    [[nodiscard]] constexpr static auto asinh(const T& input) { return math_detail::apply_math_op(input, math_detail::AsinhLeaf{}); }
+    template<class ExecutionPolicy, typename T> requires(std::is_execution_policy_v<std::remove_cvref_t<ExecutionPolicy>> && math_detail::is_math_applicable_v<T, math_detail::AsinhLeaf>)
+    [[nodiscard]] constexpr static auto asinh(ExecutionPolicy&& execution_policy, const T& input) { return math_detail::apply_math_op(std::forward<ExecutionPolicy>(execution_policy), input, math_detail::AsinhLeaf{}); }
 
     //  acosh Template Function Implementation
     template<typename T>
