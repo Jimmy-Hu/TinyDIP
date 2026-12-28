@@ -769,7 +769,7 @@ void run_legacy_tests(
 //  CommandBundle template struct implementation
 //  Helper struct to bundle command metadata with its functor for variadic registration
 //  Utilizing std::string_view eliminates dynamic allocations on string literal input.
-template <typename FunT>
+template <std::invocable<Workspace&, std::span<const std::string_view>, std::ostream&> FunT>
 struct CommandBundle
 {
     std::string_view name;
