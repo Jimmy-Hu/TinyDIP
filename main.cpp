@@ -690,12 +690,15 @@ namespace handlers
 
     //  zeros template function implementation
     template <
-        std::invocable<const std::string_view, Workspace&, TinyDIP::Image<double>&&> ImageSaverFun = MetaImageIO::Saver
+        string_token_range RangeT = std::span<const std::string_view>,
+        std::invocable<const std::string_view, Workspace&, TinyDIP::Image<double>&&> ImageSaverFun = MetaImageIO::Saver,
+        typename OStreamT = std::ostream
     >
+    requires(std::derived_from<std::remove_cvref_t<OStreamT>, std::ostream>)
     constexpr void zeros(
         Workspace& workspace,
-        std::span<const std::string_view> args,
-        std::ostream& os = std::cout,
+        const RangeT& args,
+        OStreamT& os = std::cout,
         ImageSaverFun&& image_saver_fun = ImageSaverFun{})
     {
         create_image_with_initial_value(
