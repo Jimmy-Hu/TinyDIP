@@ -8104,6 +8104,56 @@ namespace TinyDIP
             return Hessian2D<ElementT>{ dxx, dyy, dxy, dxx * dyy - dxy * dxy };
         }
 
+        // Exact 3x3 linear solver with partial pivoting for 3D (x, y, scale) Taylor Hessian system H * delta = rhs
+        template<std::floating_point FloatingType = double>
+        [[nodiscard]] constexpr static bool solve_3x3_linear_system(
+            std::array<std::array<FloatingType, 4>, 3> aug,
+            std::array<FloatingType, 3>& out_sol) noexcept
+        {
+            for (std::size_t col = 0; col < 3; ++col)
+            {
+                std::size_t pivot_row = col;
+                FloatingType max_abs = std::abs(aug[col][col]);
+                for (std::size_t r = col + 1; r < 3; ++r)
+                {
+                    const FloatingType cand = std::abs(aug[r][col]);
+                    if (cand > max_abs)
+                    {
+                        max_abs = cand;
+                        pivot_row = r;
+                    }
+                }
+                if (max_abs <= static_cast<FloatingType>(1e-12))
+                {
+                    return false;
+                }
+                if (pivot_row != col)
+                {
+                    std::swap(aug[col], aug[pivot_row]);
+                }
+                const FloatingType inv_piv = static_cast<FloatingType>(1) / aug[col][col];
+                for (std::size_t r = col + 1; r < 3; ++r)
+                {
+                    const FloatingType factor = aug[r][col] * inv_piv;
+                    for (std::size_t c = col; c < 4; ++c)
+                    {
+                        aug[r][c] -= factor * aug[col][c];
+                    }
+                }
+            }
+            for (int r = 2; r >= 0; --r)
+            {
+                const auto ur = static_cast<std::size_t>(r);
+                FloatingType s = aug[ur][3];
+                for (std::size_t c = ur + 1; c < 3; ++c)
+                {
+                    s -= aug[ur][c] * out_sol[c];
+                }
+                out_sol[ur] = s / aug[ur][ur];
+            }
+            return std::isfinite(out_sol[0]) && std::isfinite(out_sol[1]) && std::isfinite(out_sol[2]);
+        }
+
         template<std::ranges::range ContainerT, std::ranges::input_range SourceRangeT>
         requires (std::movable<std::ranges::range_value_t<SourceRangeT>> &&
                   std::constructible_from<std::ranges::range_value_t<ContainerT>, std::ranges::range_rvalue_reference_t<SourceRangeT>> &&
