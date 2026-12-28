@@ -2643,42 +2643,10 @@ namespace TinyDIP
     template<class ExecutionPolicy, typename T> requires(std::is_execution_policy_v<std::remove_cvref_t<ExecutionPolicy>> && math_detail::is_math_applicable_v<T, math_detail::TanLeaf>)
     [[nodiscard]] constexpr static auto tan(ExecutionPolicy&& execution_policy, const T& input) { return math_detail::apply_math_op(std::forward<ExecutionPolicy>(execution_policy), input, math_detail::TanLeaf{}); }
 
-    //  cot Template Function Implementation
-    template<typename T>
-    [[nodiscard]] constexpr static auto cot(const T& input)
-    {
-        if constexpr (Multichannel<T>)
-        {
-            return apply_multichannel(input, [&](auto&& _input) {return cot(_input); });
-        }
-        else if constexpr (is_complex<T>::value)
-        {
-            return static_cast<T>(1) / tan(input);
-        }
-        else
-        {
-            return 1 / std::tan(input);
-        }
-    }
-
-    //  cot Template Function Implementation (the version with execution policy)
-    template<class ExecutionPolicy, typename T>
-    requires (std::is_execution_policy_v<std::remove_cvref_t<ExecutionPolicy>>)
-    [[nodiscard]] constexpr static auto cot(ExecutionPolicy&& execution_policy, const T& input)
-    {
-        if constexpr (Multichannel<T>)
-        {
-            return apply_multichannel(std::forward<ExecutionPolicy>(execution_policy), input, [&](auto&& _input) {return cot(std::forward<ExecutionPolicy>(execution_policy), _input); });
-        }
-        else if constexpr (is_complex<T>::value)
-        {
-            return static_cast<T>(1) / tan(input);
-        }
-        else
-        {
-            return 1 / std::tan(input);
-        }
-    }
+    template<typename T> requires math_detail::is_math_applicable_v<T, math_detail::CotLeaf>
+    [[nodiscard]] constexpr static auto cot(const T& input) { return math_detail::apply_math_op(input, math_detail::CotLeaf{}); }
+    template<class ExecutionPolicy, typename T> requires(std::is_execution_policy_v<std::remove_cvref_t<ExecutionPolicy>> && math_detail::is_math_applicable_v<T, math_detail::CotLeaf>)
+    [[nodiscard]] constexpr static auto cot(ExecutionPolicy&& execution_policy, const T& input) { return math_detail::apply_math_op(std::forward<ExecutionPolicy>(execution_policy), input, math_detail::CotLeaf{}); }
 
     //  sec Template Function Implementation
     template<typename T>
