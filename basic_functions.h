@@ -2653,34 +2653,10 @@ namespace TinyDIP
     template<class ExecutionPolicy, typename T> requires(std::is_execution_policy_v<std::remove_cvref_t<ExecutionPolicy>> && math_detail::is_math_applicable_v<T, math_detail::SecLeaf>)
     [[nodiscard]] constexpr static auto sec(ExecutionPolicy&& execution_policy, const T& input) { return math_detail::apply_math_op(std::forward<ExecutionPolicy>(execution_policy), input, math_detail::SecLeaf{}); }
 
-    //  csc Template Function Implementation
-    template<typename T>
-    [[nodiscard]] constexpr static auto csc(const T& input)
-    {
-        if constexpr (Multichannel<T>)
-        {
-            return apply_multichannel(input, [&](auto&& _input) {return 1 / std::sin(_input); });
-        }
-        else
-        {
-            return 1 / std::sin(input);
-        }
-    }
-
-    //  csc Template Function Implementation (the version with execution policy)
-    template<class ExecutionPolicy, typename T>
-    requires (std::is_execution_policy_v<std::remove_cvref_t<ExecutionPolicy>>)
-    [[nodiscard]] constexpr static auto csc(ExecutionPolicy&& execution_policy, const T& input)
-    {
-        if constexpr (Multichannel<T>)
-        {
-            return apply_multichannel(execution_policy, input, [&](auto&& _input) {return 1 / std::sin(_input); });
-        }
-        else
-        {
-            return 1 / std::sin(input);
-        }
-    }
+    template<typename T> requires math_detail::is_math_applicable_v<T, math_detail::CscLeaf>
+    [[nodiscard]] constexpr static auto csc(const T& input) { return math_detail::apply_math_op(input, math_detail::CscLeaf{}); }
+    template<class ExecutionPolicy, typename T> requires(std::is_execution_policy_v<std::remove_cvref_t<ExecutionPolicy>> && math_detail::is_math_applicable_v<T, math_detail::CscLeaf>)
+    [[nodiscard]] constexpr static auto csc(ExecutionPolicy&& execution_policy, const T& input) { return math_detail::apply_math_op(std::forward<ExecutionPolicy>(execution_policy), input, math_detail::CscLeaf{}); }
 
     template<typename T> requires math_detail::is_math_applicable_v<T, math_detail::AsinLeaf>
     [[nodiscard]] constexpr static auto asin(const T& input) { return math_detail::apply_math_op(input, math_detail::AsinLeaf{}); }
