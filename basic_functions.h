@@ -2703,34 +2703,10 @@ namespace TinyDIP
     template<class ExecutionPolicy, typename T> requires(std::is_execution_policy_v<std::remove_cvref_t<ExecutionPolicy>> && math_detail::is_math_applicable_v<T, math_detail::AtanhLeaf>)
     [[nodiscard]] constexpr static auto atanh(ExecutionPolicy&& execution_policy, const T& input) { return math_detail::apply_math_op(std::forward<ExecutionPolicy>(execution_policy), input, math_detail::AtanhLeaf{}); }
 
-    //  erf Template Function Implementation
-    template<typename T>
-    [[nodiscard]] constexpr static auto erf(const T& input)
-    {
-        if constexpr (Multichannel<T>)
-        {
-            return apply_multichannel(input, [&](auto&& _input) {return erf(_input); });
-        }
-        else
-        {
-            return std::erf(input);
-        }
-    }
-
-    //  erf Template Function Implementation (the version with execution policy)
-    template<class ExecutionPolicy, typename T>
-    requires (std::is_execution_policy_v<std::remove_cvref_t<ExecutionPolicy>>)
-    [[nodiscard]] constexpr static auto erf(ExecutionPolicy&& execution_policy, const T& input)
-    {
-        if constexpr (Multichannel<T>)
-        {
-            return apply_multichannel(execution_policy, input, [&](auto&& _input) {return erf(_input); });
-        }
-        else
-        {
-            return std::erf(input);
-        }
-    }
+    template<typename T> requires math_detail::is_math_applicable_v<T, math_detail::ErfLeaf>
+    [[nodiscard]] constexpr static auto erf(const T& input) { return math_detail::apply_math_op(input, math_detail::ErfLeaf{}); }
+    template<class ExecutionPolicy, typename T> requires(std::is_execution_policy_v<std::remove_cvref_t<ExecutionPolicy>> && math_detail::is_math_applicable_v<T, math_detail::ErfLeaf>)
+    [[nodiscard]] constexpr static auto erf(ExecutionPolicy&& execution_policy, const T& input) { return math_detail::apply_math_op(std::forward<ExecutionPolicy>(execution_policy), input, math_detail::ErfLeaf{}); }
 
     //  erfc Template Function Implementation
     template<typename T>
