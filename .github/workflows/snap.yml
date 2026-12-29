@@ -19,13 +19,16 @@ jobs:
       run: |
         ${{ env.CLEAN_MICROSOFT_APT }}
         sudo apt-get update
-        sudo apt-get install -y build-essential cmake libopencv-dev libtbb-dev libomp-dev gcc-14 g++-14 libstdc++-14-dev
+        sudo apt-get install -y --no-install-recommends ca-certificates gnupg software-properties-common
+        sudo add-apt-repository -y ppa:ubuntu-toolchain-r/test
+        sudo apt-get update
+        sudo apt-get install -y build-essential cmake libopencv-dev libtbb-dev libomp-dev gcc-15 g++-15 libstdc++-15-dev
 
     - name: Configure and Build Tests (Linux)
       run: |
         mkdir build_test
         cd build_test
-        cmake .. -DCMAKE_CXX_STANDARD=23 -DENABLE_CUDA=OFF -DCMAKE_C_COMPILER="gcc-14" -DCMAKE_CXX_COMPILER="g++-14"
+        cmake .. -DCMAKE_CXX_STANDARD=23 -DENABLE_CUDA=OFF -DCMAKE_C_COMPILER="gcc-15" -DCMAKE_CXX_COMPILER="g++-15"
         make -j$(nproc)
     
     - name: Run Unit Tests (Linux)
@@ -187,7 +190,10 @@ jobs:
       run: |
         ${{ env.CLEAN_MICROSOFT_APT }}
         sudo apt-get update
-        sudo apt-get install -y build-essential cmake libopencv-dev libtbb-dev libomp-dev linux-tools-common linux-tools-generic linux-tools-azure gcc-14 g++-14
+        sudo apt-get install -y --no-install-recommends ca-certificates gnupg software-properties-common
+        sudo add-apt-repository -y ppa:ubuntu-toolchain-r/test
+        sudo apt-get update
+        sudo apt-get install -y build-essential cmake libopencv-dev libtbb-dev libomp-dev linux-tools-common linux-tools-generic linux-tools-azure gcc-15 g++-15 libstdc++-15-dev
         sudo apt-get install -y "linux-tools-$(uname -r)" "linux-cloud-tools-$(uname -r)" || true
         find /usr/lib/linux-tools -name perf -type f -executable | head -n 1
 
@@ -195,7 +201,7 @@ jobs:
       run: |
         mkdir build_test
         cd build_test
-        cmake .. -DCMAKE_CXX_STANDARD=23 -DENABLE_CUDA=OFF -DCMAKE_CXX_FLAGS="-fno-omit-frame-pointer" -DCMAKE_C_COMPILER="gcc-14" -DCMAKE_CXX_COMPILER="g++-14"
+        cmake .. -DCMAKE_CXX_STANDARD=23 -DENABLE_CUDA=OFF -DCMAKE_CXX_FLAGS="-fno-omit-frame-pointer" -DCMAKE_C_COMPILER="gcc-15" -DCMAKE_CXX_COMPILER="g++-15"
         make -j$(nproc)
 
     - name: Run Performance Profiling (perf)
@@ -334,12 +340,17 @@ jobs:
         distro: ubuntu24.04
         
         run: |
+          export DEBIAN_FRONTEND=noninteractive
           apt-get update
-          apt-get install -y build-essential cmake libopencv-dev libtbb-dev libomp-dev gcc-14 g++-14 libstdc++-14-dev
+          apt-get install -y --no-install-recommends ca-certificates gnupg software-properties-common
+          add-apt-repository -y ppa:ubuntu-toolchain-r/test
+          apt-get update
+          apt-get install -y build-essential cmake libopencv-dev libtbb-dev libomp-dev gcc-15 g++-15 libstdc++-15-dev
+          g++-15 --version
           
           mkdir build_arm
           cd build_arm
-          cmake .. -DCMAKE_CXX_STANDARD=23 -DENABLE_CUDA=OFF -DCMAKE_C_COMPILER="gcc-14" -DCMAKE_CXX_COMPILER="g++-14"
+          cmake .. -DCMAKE_CXX_STANDARD=23 -DENABLE_CUDA=OFF -DCMAKE_C_COMPILER="gcc-15" -DCMAKE_CXX_COMPILER="g++-15"
           make -j2
           
           echo "Running ARM64 tests..."
