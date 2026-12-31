@@ -2718,38 +2718,10 @@ namespace TinyDIP
     template<class ExecutionPolicy, typename T> requires(std::is_execution_policy_v<std::remove_cvref_t<ExecutionPolicy>> && math_detail::is_math_applicable_v<T, math_detail::LgammaLeaf>)
     [[nodiscard]] constexpr static auto lgamma(ExecutionPolicy&& execution_policy, const T& input) { return math_detail::apply_math_op(std::forward<ExecutionPolicy>(execution_policy), input, math_detail::LgammaLeaf{}); }
 
-    //  tgamma Template Function Implementation
-    template<typename T>
-    [[nodiscard]] constexpr static auto tgamma(const T& input)
-    {
-        if constexpr (Multichannel<T>)
-        {
-            return apply_multichannel(input, [&](auto&& _input) {return tgamma(_input); });
-        }
-        else
-        {
-            return std::tgamma(input);
-        }
-    }
-
-    //  tgamma Template Function Implementation (the version with execution policy)
-    template<class ExecutionPolicy, typename T>
-    requires (std::is_execution_policy_v<std::remove_cvref_t<ExecutionPolicy>>)
-    [[nodiscard]] constexpr static auto tgamma(ExecutionPolicy&& execution_policy, const T& input)
-    {
-        if constexpr (Multichannel<T>)
-        {
-            return apply_multichannel(
-                std::forward<ExecutionPolicy>(execution_policy),
-                input,
-                [&](auto&& _input) {return tgamma(std::forward<ExecutionPolicy>(execution_policy), _input); }
-            );
-        }
-        else
-        {
-            return std::tgamma(input);
-        }
-    }
+    template<typename T> requires math_detail::is_math_applicable_v<T, math_detail::TgammaLeaf>
+    [[nodiscard]] constexpr static auto tgamma(const T& input) { return math_detail::apply_math_op(input, math_detail::TgammaLeaf{}); }
+    template<class ExecutionPolicy, typename T> requires(std::is_execution_policy_v<std::remove_cvref_t<ExecutionPolicy>> && math_detail::is_math_applicable_v<T, math_detail::TgammaLeaf>)
+    [[nodiscard]] constexpr static auto tgamma(ExecutionPolicy&& execution_policy, const T& input) { return math_detail::apply_math_op(std::forward<ExecutionPolicy>(execution_policy), input, math_detail::TgammaLeaf{}); }
 
     //  ceil Template Function Implementation
     template<typename T>
