@@ -2708,34 +2708,10 @@ namespace TinyDIP
     template<class ExecutionPolicy, typename T> requires(std::is_execution_policy_v<std::remove_cvref_t<ExecutionPolicy>> && math_detail::is_math_applicable_v<T, math_detail::ErfLeaf>)
     [[nodiscard]] constexpr static auto erf(ExecutionPolicy&& execution_policy, const T& input) { return math_detail::apply_math_op(std::forward<ExecutionPolicy>(execution_policy), input, math_detail::ErfLeaf{}); }
 
-    //  erfc Template Function Implementation
-    template<typename T>
-    [[nodiscard]] constexpr static auto erfc(const T& input)
-    {
-        if constexpr (Multichannel<T>)
-        {
-            return apply_multichannel(input, [&](auto&& _input) {return erfc(_input); });
-        }
-        else
-        {
-            return std::erfc(input);
-        }
-    }
-
-    //  erfc Template Function Implementation (the version with execution policy)
-    template<class ExecutionPolicy, typename T>
-    requires (std::is_execution_policy_v<std::remove_cvref_t<ExecutionPolicy>>)
-    [[nodiscard]] constexpr static auto erfc(ExecutionPolicy&& execution_policy, const T& input)
-    {
-        if constexpr (Multichannel<T>)
-        {
-            return apply_multichannel(std::forward<ExecutionPolicy>(execution_policy), input, [&](auto&& _input) {return erfc(std::forward<ExecutionPolicy>(execution_policy), _input); });
-        }
-        else
-        {
-            return std::erfc(input);
-        }
-    }
+    template<typename T> requires math_detail::is_math_applicable_v<T, math_detail::ErfcLeaf>
+    [[nodiscard]] constexpr static auto erfc(const T& input) { return math_detail::apply_math_op(input, math_detail::ErfcLeaf{}); }
+    template<class ExecutionPolicy, typename T> requires(std::is_execution_policy_v<std::remove_cvref_t<ExecutionPolicy>> && math_detail::is_math_applicable_v<T, math_detail::ErfcLeaf>)
+    [[nodiscard]] constexpr static auto erfc(ExecutionPolicy&& execution_policy, const T& input) { return math_detail::apply_math_op(std::forward<ExecutionPolicy>(execution_policy), input, math_detail::ErfcLeaf{}); }
 
     //  lgamma Template Function Implementation
     template<typename T>
